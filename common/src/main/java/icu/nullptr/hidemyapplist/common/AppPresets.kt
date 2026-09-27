@@ -130,10 +130,16 @@ class AppPresets private constructor() {
         pms: IPackageManager,
         packageName: String,
         userIds: IntArray,
-    ) = userIds.firstNotNullOfOrNull { userId ->
-        runCatching {
-            pms.getPackageInfoCompat(packageName, 0, userId)?.applicationInfo
-        }.getOrNull()
+    ): ApplicationInfo? {
+        for (userId in userIds) {
+            val appInfo = runCatching {
+                pms.getPackageInfoCompat(packageName, 0, userId)?.applicationInfo
+            }.getOrNull()
+
+            if (appInfo != null) return appInfo
+        }
+
+        return null
     }
 
     fun handlePackageAdded(

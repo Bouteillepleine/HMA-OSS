@@ -46,8 +46,7 @@ object ConfigManager {
             val rawConfig = ServiceClient.config
             config = JsonConfig.parse(rawConfig)
         } catch (cause: Throwable) {
-            log(Log.ERROR, TAG, "Failed to load the config, using the defaults
-" +
+            log(Log.ERROR, TAG, "Failed to load the config, using the defaults: " +
                     cause.stackTraceToString())
         }
 
@@ -58,8 +57,7 @@ object ConfigManager {
         try {
             ServiceClient.config = config.toString()
         } catch (cause: Throwable) {
-            log(Log.ERROR, TAG, "Failed to save the config
-" + cause.stackTraceToString())
+            log(Log.ERROR, TAG, "Failed to save the config: " + cause.stackTraceToString())
         }
     }
 
