@@ -20,7 +20,8 @@ class AppPresets private constructor() {
     private val presetList = mutableMapOf<String, BasePreset>()
     private val allAppsCache = mutableSetOf<String>()
 
-    private val manifestDataCache = mutableMapOf<String, String>()
+    private var manifestCacheKey: String? = null
+    private var manifestCacheData: String? = null
 
     var loggerFunction: ((Int, () -> String) -> Unit)? = null
 
@@ -28,29 +29,31 @@ class AppPresets private constructor() {
         val instance by lazy { AppPresets() }
     }
 
-    fun readManifest(packageName: String, zipFile: ZipFile): String {
-        // Run gc immediately if runs out of free memory
-        if (Runtime.getRuntime().freeMemory() < 2048000) {
-            manifestDataCache.clear()
-            System.gc()
-            loggerFunction?.invoke(Log.VERBOSE) { "@readManifest tried to clear the memory" }
+    fun readManifest(sourceDir: String, zipFile: ZipFile): String {
+        manifestCacheData?.let {
+            if (manifestCacheKey == sourceDir) {
+                loggerFunction?.invoke(Log.VERBOSE) { "@readManifest returning cache for $sourceDir" }
+
+                return it
+            }
         }
 
-        var cache = manifestDataCache[packageName]
-        if (cache == null) {
-            loggerFunction?.invoke(Log.VERBOSE) { "@readManifest cache is null, reading manifest for $packageName" }
+        loggerFunction?.invoke(Log.VERBOSE) { "@readManifest reading manifest for $sourceDir" }
 
-            val manifestFile = zipFile.getInputStream(
-                zipFile.getEntry("AndroidManifest.xml")
-            )
-            val manifestBytes = manifestFile.use { it.readBytes() }
-            cache = String(manifestBytes, Charsets.US_ASCII)
-            manifestDataCache[packageName] = cache
-        } else {
-            loggerFunction?.invoke(Log.VERBOSE) { "@readManifest returning cache for $packageName" }
+        val entry = zipFile.getEntry("AndroidManifest.xml") ?: return ""
+        val manifest = zipFile.getInputStream(entry).use {
+            String(it.readBytes(), Charsets.US_ASCII)
         }
 
-        return cache
+        manifestCacheKey = sourceDir
+        manifestCacheData = manifest
+
+        return manifest
+    }
+
+    private fun clearManifestCache() {
+        manifestCacheKey = null
+        manifestCacheData = null
     }
 
     val presetNames by lazy { presetList.keys }
@@ -117,15 +120,26 @@ class AppPresets private constructor() {
         }
 
         allAppsCache.sync(packageNames)
-        manifestDataCache.clear()
+        clearManifestCache()
     }
 
     fun containsPackage(presetName: String, packageName: String) =
         presetList[presetName]?.containsPackage(packageName) ?: false
 
+    private fun resolveAppInfo(
+        pms: IPackageManager,
+        packageName: String,
+        userIds: IntArray,
+    ) = userIds.firstNotNullOfOrNull { userId ->
+        runCatching {
+            pms.getPackageInfoCompat(packageName, 0, userId)?.applicationInfo
+        }.getOrNull()
+    }
+
     fun handlePackageAdded(
         pms: IPackageManager,
         packageName: String,
+        userIds: IntArray,
         onModifyCache: (preset: String) -> Unit,
     ) {
         allAppsCache.add(packageName)
@@ -140,7 +154,7 @@ class AppPresets private constructor() {
         presetList.forEach {
             if (!it.value.containsPackage(packageName)) {
                 if (appInfo == null)
-                    appInfo = pms.getPackageInfoCompat(packageName, 0, 0)?.applicationInfo
+                    appInfo = resolveAppInfo(pms, packageName, userIds)
 
                 try {
                     if (appInfo != null && it.value.addPackageInfoPreset(appInfo)) {
@@ -155,7 +169,7 @@ class AppPresets private constructor() {
         }
 
         if (appInfo == null)
-            appInfo = pms.getPackageInfoCompat(packageName, 0, 0)?.applicationInfo
+            appInfo = resolveAppInfo(pms, packageName, userIds)
 
         if (appInfo != null)
             addedInAList = RiskyPackageUtils.instance.tryToAddIntoGMSConnectionList(appInfo) {
@@ -165,7 +179,7 @@ class AppPresets private constructor() {
         if (addedInAList)
             loggerFunction?.invoke(Log.DEBUG) { "Package add event handled for $packageName!" }
 
-        manifestDataCache.clear()
+        clearManifestCache()
 
         return
     }

@@ -590,7 +590,7 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
                     }
 
                     // Handle app presets
-                    handlePackageAdded(pms, packageName) { preset ->
+                    handlePackageAdded(pms, packageName, UserManagerUtils.userIds) { preset ->
                         if (dataHolder.addIntoPresetCache(preset, packageName)) {
                             writePresetCache()
                         }
