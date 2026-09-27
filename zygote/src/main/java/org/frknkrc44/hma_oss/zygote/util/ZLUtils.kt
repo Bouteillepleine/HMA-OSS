@@ -19,7 +19,7 @@ object ZLUtils {
     /**
      * @return The first argument
      */
-    val EmulatedStackFrame.thisObject by lazyWithReceiver { getArgument(0) }
+    val EmulatedStackFrame.thisObject by lazyWithReceiver { getArgument(0)!! }
 
     /**
      * - `args[0]: thisObject`
@@ -67,7 +67,7 @@ object ZLUtils {
      * - `index == 0: thisObject`
      * - `index >= 1: function args`
      */
-    fun EmulatedStackFrame.getArgument(index: Int): Any {
+    fun EmulatedStackFrame.getArgument(index: Int): Any? {
         val accessor = accessor()
 
         return when (accessor.getArgumentShorty(index)) {
@@ -102,7 +102,7 @@ object ZLUtils {
     }
 
     fun EmulatedStackFrame.setReturnValue(value: Any?) {
-        if (type().returnType() != Void::class.java) {
+        if (type().returnType() != Void.TYPE) {
             accessor().setValue(RETURN_VALUE_IDX, value)
         }
     }

@@ -11,7 +11,6 @@ import icu.nullptr.hidemyapplist.common.Constants.FAKE_INSTALLATION_SOURCE_USER
 import icu.nullptr.hidemyapplist.common.Constants.VENDING_PACKAGE_NAME
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.args
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.callMethod
-import org.frknkrc44.hma_oss.zygote.util.ZLUtils.findConstructor
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getArgument
 import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.COMPUTER_ENGINE_CLASS
 
@@ -19,11 +18,9 @@ import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.COMPUTER_ENGINE_CLASS
 open class InstallerHookTarget33 : InstallerHookTargetBase() {
     override val TAG = "InstallerHookTarget33"
 
-    override val fakeSystemPackageInstallSourceInfo: Any by lazy {
-        findConstructor(
-            "android.content.pm.InstallSourceInfo",
+    override val fakeSystemPackageInstallSourceInfo: Any? by lazy {
+        newInstallSourceInfo(
             5,
-        )!!.newInstance(
             null,
             null,
             null,
@@ -32,11 +29,9 @@ open class InstallerHookTarget33 : InstallerHookTargetBase() {
         )
     }
 
-    override val fakeUserPackageInstallSourceInfo: Any by lazy {
-        findConstructor(
-            "android.content.pm.InstallSourceInfo",
+    override val fakeUserPackageInstallSourceInfo: Any? by lazy {
+        newInstallSourceInfo(
             5,
-        )!!.newInstance(
             VENDING_PACKAGE_NAME,
             psPackageInfo?.signingInfo,
             VENDING_PACKAGE_NAME,
@@ -90,8 +85,10 @@ open class InstallerHookTarget33 : InstallerHookTargetBase() {
                     { frame.getArgument(1) as? String }
                 ) {
                     when (it) {
-                        FAKE_INSTALLATION_SOURCE_USER -> returnValue.result = fakeUserPackageInstallSourceInfo
-                        FAKE_INSTALLATION_SOURCE_SYSTEM -> returnValue.result = fakeSystemPackageInstallSourceInfo
+                        FAKE_INSTALLATION_SOURCE_USER ->
+                            fakeUserPackageInstallSourceInfo?.let { info -> returnValue.result = info }
+                        FAKE_INSTALLATION_SOURCE_SYSTEM ->
+                            fakeSystemPackageInstallSourceInfo?.let { info -> returnValue.result = info }
                     }
                 }
             }

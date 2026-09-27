@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.IPackageManager
+import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -48,6 +49,7 @@ import org.frknkrc44.hma_oss.zygote.hook.PmsHookTarget33
 import org.frknkrc44.hma_oss.zygote.hook.PmsHookTarget34
 import org.frknkrc44.hma_oss.zygote.hook.PmsPackageEventsHook
 import org.frknkrc44.hma_oss.zygote.hook.ZygoteHook
+import org.frknkrc44.hma_oss.zygote.util.BrowserUtils
 import org.frknkrc44.hma_oss.zygote.util.BrowserUtils.getDefaultBrowser
 import org.frknkrc44.hma_oss.zygote.util.BrowserUtils.getWebviewProvider
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
@@ -145,6 +147,7 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
                     File("/data/system/$it").renameTo(newDir)
                     dataDir = newDir.path
                 } else {
+                    logW(TAG) { "Dropping the duplicated data dir /data/system/$it" }
                     File("/data/system/$it").deleteRecursively()
                 }
             }
@@ -154,6 +157,7 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
                 if (!this::dataDir.isInitialized) {
                     dataDir = "/data/misc/$it"
                 } else if (dataDir != "/data/misc/$it") {
+                    logW(TAG) { "Dropping the duplicated data dir /data/misc/$it" }
                     File("/data/misc/$it").deleteRecursively()
                 }
             }
@@ -179,15 +183,19 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         logcatAvailable = true
         logI(TAG) { "Data dir: $dataDir" }
 
-        try {
-            // make the map issues easier to debug
-            Files.copy(
-                Path("/proc/self/maps"),
-                Path(dataDir, "maps_module_thread.txt"),
-                StandardCopyOption.REPLACE_EXISTING,
-            )
-        } catch (cause: Throwable) {
-            logE(TAG, cause) { "An error occurred while copying the map file" }
+        if (BuildConfig.DEBUG) {
+            try {
+                // make the map issues easier to debug
+                Files.copy(
+                    Path("/proc/self/maps"),
+                    Path(dataDir, "maps_module_thread.txt"),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (cause: Throwable) {
+                logE(TAG, cause) { "An error occurred while copying the map file" }
+            }
+        } else {
+            File(dataDir, "maps_module_thread.txt").delete()
         }
     }
 
@@ -485,6 +493,13 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         }
     }
 
+    private fun ensureCallerIsManager() {
+        val callingUid = Binder.getCallingUid()
+        if (callingUid == Constants.UID_SYSTEM || callingUid == appUid) return
+
+        throw SecurityException("Caller $callingUid is not the manager app")
+    }
+
     fun ensureManagerWorkModeOK(silent: Boolean = false): Boolean {
         if (managerWorkMode == Constants.MANAGER_WORK_MODE_NO_HOOKS) {
             if (!silent) logW(TAG) { "Cannot write while in no hooks mode" }
@@ -567,6 +582,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
     override fun handlePackageEvent(eventType: String?, packageName: String?, extras: Bundle?) {
         if (eventType == null || packageName == null) return
 
+        BrowserUtils.invalidateCaches()
+
         AppPresets.instance.apply {
             when (eventType) {
                 Intent.ACTION_PACKAGE_ADDED -> {
@@ -631,6 +648,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         AppPresets.instance.getPresetByName(presetName)?.packages?.toTypedArray()
 
     override fun forceStop(packageName: String?, userId: Int) {
+        ensureCallerIsManager()
+
         binderLocalScope {
             try {
                 ActivityManagerApis.forceStopPackage(packageName, userId)
@@ -703,11 +722,17 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         }
     }
 
-    override fun reloadPresetsFromScratch() = reloadPresets(true)
+    override fun reloadPresetsFromScratch() {
+        ensureCallerIsManager()
+
+        reloadPresets(true)
+    }
 
     override fun getDetailedFilterStats() = dataHolder.filterHolder.toString()
 
     override fun clearFilterStats() {
+        ensureCallerIsManager()
+
         synchronized(configLock) {
             dataHolder.filterHolder.filterCounts.clear()
         }
@@ -736,6 +761,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
     }
 
     override fun readFD(type: Int): ParcelFileDescriptor {
+        ensureCallerIsManager()
+
         return when (type) {
             PARCEL_TYPE_LOG -> {
                 ensureFileIsRW(logFile, false)
@@ -749,6 +776,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
     }
 
     override fun writeFD(type: Int, fd: ParcelFileDescriptor) {
+        ensureCallerIsManager()
+
         when (type) {
             PARCEL_TYPE_CONFIG -> {
                 ParcelFileDescriptor.AutoCloseInputStream(fd).use { input ->
@@ -761,7 +790,13 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
 
     override fun getManagerWorkMode() = managerWorkMode
 
-    override fun startMainActivityAsUser(packageName: String, userId: Int) = binderLocalScope {
+    override fun startMainActivityAsUser(packageName: String, userId: Int) {
+        ensureCallerIsManager()
+
+        startMainActivityInternal(packageName, userId)
+    }
+
+    private fun startMainActivityInternal(packageName: String, userId: Int) = binderLocalScope {
         val pkgInfo = pms.getPackageInfoCompat(packageName, 0, userId)
                 ?: throw RemoteException("Cannot find package info for $packageName")
 
@@ -778,6 +813,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
     }
 
     override fun migrateData(packageName: String): Boolean {
+        ensureCallerIsManager()
+
         if (packageName !in conflictedModules) return false
 
         @SuppressLint("SdCardPath")
@@ -795,23 +832,43 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
 
         val dataFile = getDataFile() ?: return false
 
-        val bytes = dataFile.readBytes()
-        configFile.writeBytes(bytes)
+        val migrated = runCatching {
+            JsonConfig.parse(dataFile.readText())
+        }.getOrElse {
+            logE(TAG, it) { "Failed to parse the config of $packageName" }
+            return false
+        }
+
+        writeConfig(migrated.toString())
 
         return true
     }
 
     override fun reloadConfigFromFile() {
+        ensureCallerIsManager()
+
+        if (!configFile.exists()) {
+            logW(TAG) { "Config file not found, skip reloading" }
+            return
+        }
+
         val loading = runCatching {
-            assert(configFile.exists())
-            val json = configFile.readText()
-            JsonConfig.parse(json)
+            JsonConfig.parse(configFile.readText())
         }.getOrElse {
             logE(TAG, it) { "Failed to parse config.json" }
             return
         }
 
-        config = loading
+        if (loading.configVersion != BuildConfig.CONFIG_VERSION) {
+            logW(TAG) { "Config version mismatch, skip reloading" }
+            return
+        }
+
+        synchronized(configLock) {
+            loading.cleanRemnantsFromConfig()
+            config = loading
+            dataHolder.clearUidCache()
+        }
     }
 
     override fun getUserProfiles() = binderLocalScope { UserManagerUtils.userIds }

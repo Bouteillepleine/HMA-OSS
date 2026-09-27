@@ -26,6 +26,7 @@ import icu.nullptr.hidemyapplist.ui.util.showToast
 import icu.nullptr.hidemyapplist.util.PackageHelper.loadAppLabel
 import kotlinx.coroutines.launch
 import org.frknkrc44.hma_oss.R
+import org.frknkrc44.hma_oss.common.BuildConfig
 import org.frknkrc44.hma_oss.databinding.FragmentBackupRestoreBinding
 import org.frknkrc44.hma_oss.databinding.LayoutListEmptyBinding
 import java.util.Date
@@ -44,7 +45,7 @@ class BackupRestoreFragment : Fragment(R.layout.fragment_backup_restore) {
     private val trimConfig get() = binding.switchTrimConfig.isChecked
     private val overwriteApps get() = binding.switchOverwriteApps.isChecked
     private val overwriteTemplates get() = binding.switchOverwriteTemplates.isChecked
-    private val overwriteSettingsTemplates get() = binding.switchOverwriteTemplates.isChecked
+    private val overwriteSettingsTemplates get() = binding.switchOverwriteSettingsTemplates.isChecked
 
     private enum class BRCategory {
         APP,
@@ -70,9 +71,11 @@ class BackupRestoreFragment : Fragment(R.layout.fragment_backup_restore) {
                         importedConfig = newConfig
                     }
 
-                    showToast(R.string.home_exported)
-                    output.write(importedConfig.toString().toByteArray())
-                    output.close()
+                    val exported = runCatching {
+                        output.use { it.write(importedConfig.toString().toByteArray()) }
+                    }.isSuccess
+
+                    showToast(if (exported) R.string.home_exported else R.string.home_export_failed)
 
                     navController.navigateUp()
                 }
@@ -90,6 +93,14 @@ class BackupRestoreFragment : Fragment(R.layout.fragment_backup_restore) {
                 val backupContent = contentResolver
                     .openInputStream(uri)!!.reader().use { it.readText() }
                 importedConfig = JsonConfig.parse(backupContent)
+
+                val backupVersion = importedConfig.configVersion
+                if (backupVersion != CONFIG_VERSION_NO_SETTINGS &&
+                    backupVersion < BuildConfig.MIN_BACKUP_VERSION) {
+                    throw IllegalArgumentException(
+                        getString(R.string.backup_restore_unsupported_version, backupVersion))
+                }
+
                 loadScreenContents()
             } catch (cause: Throwable) {
                 cause.printStackTrace()

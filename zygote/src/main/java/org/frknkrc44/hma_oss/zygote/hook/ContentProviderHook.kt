@@ -163,14 +163,28 @@ class ContentProviderHook : IFrameworkHook {
         }
     }
 
-    private fun getCallingPackages(frame: EmulatedStackFrame): Array<String> = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val attrSource = frame.args.firstWithType<AttributionSource>()
-            arrayOf(attrSource.packageName!!)
-        } else {
-            arrayOf(frame.args.firstWithType<String>())
+    private fun getCallingPackages(frame: EmulatedStackFrame): Array<String> {
+        // the caller picks this value and the framework validates it after us
+        val claimed = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                frame.args.firstWithType<AttributionSource>().packageName
+            } else {
+                frame.args.firstWithType<String>()
+            }
+        }.getOrNull()
+
+        val uidPackages = ServiceUtils.getCallingApps(pms)
+
+        if (uidPackages.isEmpty()) {
+            return if (claimed != null) arrayOf(claimed) else uidPackages
         }
-    } catch (_: Throwable) {
-        ServiceUtils.getCallingApps(pms)
+
+        if (claimed != null && claimed in uidPackages) {
+            return arrayOf(claimed)
+        }
+
+        logD(TAG) { "@spoofSettings dropping the unowned package name $claimed" }
+
+        return uidPackages
     }
 }

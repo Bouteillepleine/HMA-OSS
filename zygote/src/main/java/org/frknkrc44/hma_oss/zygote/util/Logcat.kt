@@ -7,14 +7,25 @@ import org.frknkrc44.hma_oss.zygote.service.UserService.service
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 @Suppress("SpellCheckingInspection")
 object Logcat {
+    private const val MAX_PENDING_LOGS = 512
+
     private val logdReady: Boolean by lazy { SystemProperties.get("init.svc.logd") == "running" }
 
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val dateFormat = ThreadLocal.withInitial {
+        SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
+    }
+
+    private val executor = ThreadPoolExecutor(
+        1, 1, 0L, TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(MAX_PENDING_LOGS),
+        ThreadPoolExecutor.DiscardPolicy(),
+    )
 
     inline fun logV(tag: String, cause: Throwable? = null, msg: () -> String) = logWithLevel(Log.VERBOSE, tag, cause, msg)
 
@@ -51,7 +62,7 @@ object Logcat {
                 Log.ERROR   -> "ERROR"
                 else        -> "?WTF?"
             }
-            val date = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+            val date = dateFormat.get()!!.format(Date())
             append("[$levelStr] <$date> ($tag) $msg")
             if (!endsWith('\n')) append('\n')
             if (cause != null) {
@@ -67,9 +78,9 @@ object Logcat {
             }
         }
 
-        // add into logcat if available
-        if (logdReady) {
-            Log.i("HMA-OSS", parsedMsg)
+        // mirror into logcat, but keep the footprint minimal outside of debugging
+        if (logdReady && (level >= Log.WARN || BuildConfig.DEBUG || service?.config?.detailLog == true)) {
+            Log.println(level, "HMA-OSS", parsedMsg)
         }
     }
 }

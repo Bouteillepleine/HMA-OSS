@@ -7,15 +7,33 @@ import icu.nullptr.hidemyapplist.common.Constants.VENDING_PACKAGE_NAME
 import icu.nullptr.hidemyapplist.common.Utils.getPackageInfoCompat
 import icu.nullptr.hidemyapplist.common.Utils.getUserFromCallingUid
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
+import org.frknkrc44.hma_oss.zygote.util.Logcat.logE
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logI
 import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.getCallingApps
+import org.frknkrc44.hma_oss.zygote.util.ZLUtils.findConstructor
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getArgument
 
 abstract class InstallerHookTargetBase : IFrameworkHook {
     override val TAG = "InstallerHookCommon"
 
+    companion object {
+        private const val INSTALL_SOURCE_INFO_CLASS = "android.content.pm.InstallSourceInfo"
+    }
+
     abstract val fakeSystemPackageInstallSourceInfo: Any?
     abstract val fakeUserPackageInstallSourceInfo: Any?
+
+    protected fun newInstallSourceInfo(argumentCount: Int, vararg args: Any?): Any? {
+        val info = runCatching {
+            findConstructor(INSTALL_SOURCE_INFO_CLASS, argumentCount)?.newInstance(*args)
+        }.getOrNull()
+
+        if (info == null) {
+            logE(TAG) { "Cannot build a fake InstallSourceInfo, installer hiding is disabled" }
+        }
+
+        return info
+    }
 
     protected val psPackageInfo by lazy {
         try {

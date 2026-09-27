@@ -35,19 +35,33 @@ object UserService {
                 logD(TAG) { "Calculated user id: $userId" }
 
                 val provider = ActivityManagerApis.getContentProviderExternal(Constants.PROVIDER_AUTHORITY, userId, null, null)
-                assert (provider != null) {
-                    "Failed to get provider"
+                if (provider == null) {
+                    logE(TAG) { "Failed to get provider" }
+                    return
                 }
-                val extras = Bundle()
-                extras.putBinder("binder", service)
-                val reply = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val attr = AttributionSource.Builder(1000).setPackageName("android").build()
-                    provider?.call(attr, Constants.PROVIDER_AUTHORITY, "", null, extras)
-                } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.R) {
-                    provider?.call("android", null, Constants.PROVIDER_AUTHORITY, "", null, extras)
-                } else {
-                    provider?.call("android", Constants.PROVIDER_AUTHORITY, "", null, extras)
+
+                val reply = try {
+                    val extras = Bundle()
+                    extras.putBinder("binder", service)
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val attr = AttributionSource.Builder(Constants.UID_SYSTEM)
+                            .setPackageName("android").build()
+                        provider.call(attr, Constants.PROVIDER_AUTHORITY, "", null, extras)
+                    } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.R) {
+                        provider.call("android", null, Constants.PROVIDER_AUTHORITY, "", null, extras)
+                    } else {
+                        provider.call("android", Constants.PROVIDER_AUTHORITY, "", null, extras)
+                    }
+                } finally {
+                    runCatching {
+                        ActivityManagerApis.removeContentProviderExternal(
+                            Constants.PROVIDER_AUTHORITY, null)
+                    }.onFailure {
+                        logE(TAG, it) { "Failed to release the external provider" }
+                    }
                 }
+
                 if (reply == null) {
                     logE(TAG) { "Failed to send binder to app" }
                     return
@@ -60,7 +74,7 @@ object UserService {
     }
 
     fun register(pms: IPackageManager, pmn: Any?) {
-        assert(service == null) { "You cannot register the service more than once" }
+        check(service == null) { "You cannot register the service more than once" }
 
         logI(TAG) { "Initialize HMAService - Version ${BuildConfig.APP_VERSION_NAME}" }
 

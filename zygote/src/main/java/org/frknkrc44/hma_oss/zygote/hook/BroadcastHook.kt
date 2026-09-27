@@ -82,7 +82,7 @@ class BroadcastHook : IFrameworkHook {
         frame: EmulatedStackFrame,
         returnValue: ReturnValue,
     ) {
-        val record = frame.getArgument(1)
+        val record = frame.getArgument(1) ?: return
         val caller = getObjectField(record, "callerPackage") as? String ?: return
         val component = getObjectField(record, "targetComp") as? ComponentName ?: return
         val targetApp = component.packageName

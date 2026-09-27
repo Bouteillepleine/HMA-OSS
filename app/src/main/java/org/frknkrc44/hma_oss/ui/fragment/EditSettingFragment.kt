@@ -12,6 +12,7 @@ import dev.androidbroadcast.vbpd.viewBinding
 import icu.nullptr.hidemyapplist.common.Constants
 import icu.nullptr.hidemyapplist.service.ServiceClient
 import icu.nullptr.hidemyapplist.ui.util.get
+import icu.nullptr.hidemyapplist.ui.util.getOrNull
 import icu.nullptr.hidemyapplist.ui.util.navController
 import icu.nullptr.hidemyapplist.ui.util.registerOnBackCallback
 import icu.nullptr.hidemyapplist.ui.util.setEdge2EdgeFlags
@@ -94,7 +95,7 @@ class EditSettingFragment : Fragment(R.layout.fragment_edit_setting) {
 
                 MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.settings_templates_name)
-                    .setItems(settingsItems.get()) { _, which ->
+                    .setItems(settingsItems.getOrNull() ?: arrayOf()) { _, which ->
                         binding.settingName.editText?.setText(settingsItems.get()[which])
                     }
                     .setNegativeButton(android.R.string.cancel, null)
@@ -128,7 +129,8 @@ class EditSettingFragment : Fragment(R.layout.fragment_edit_setting) {
 
             settingsItems.tryEmit(ServiceClient.listAllSettings(databaseName))
 
-            (editText as MaterialAutoCompleteTextView).setSimpleItems(settingsItems.get())
+            (editText as MaterialAutoCompleteTextView).setSimpleItems(
+                settingsItems.getOrNull() ?: arrayOf())
         }
     }
 }

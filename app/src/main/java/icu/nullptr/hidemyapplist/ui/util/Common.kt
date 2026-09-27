@@ -19,6 +19,8 @@ fun ActivityInfo.asComponentName() = ComponentName(packageName, name)
 
 fun <T> MutableSharedFlow<T>.get() = replayCache.first()
 
+fun <T> MutableSharedFlow<T>.getOrNull(): T? = replayCache.firstOrNull()
+
 inline val Int.dpToPx: Float
     get() = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_DIP,
