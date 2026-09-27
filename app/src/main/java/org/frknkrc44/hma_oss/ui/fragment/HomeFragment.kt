@@ -16,6 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
@@ -326,7 +327,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
 
         if (PrefManager.systemWallpaper) {
-            color -= 0x55000000
+            color = ColorUtils.setAlphaComponent(color, 0xAA)
         }
 
         with(binding.statusCard) {
