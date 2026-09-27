@@ -58,60 +58,95 @@ val officialBuild: Boolean by rootProject.extra
 afterEvaluate {
     val srcDir = android.sourceSets["main"].assets.srcDirs.first()
     logger.lifecycle("Asset dir: $srcDir")
-    if (!srcDir.exists()) srcDir.mkdirs()
 
-    val translatorsMap = mutableMapOf(
-        // I used GitHub to get translations before moving to Crowdin.
-        // Since nearly all of GitHub translators are listed in Crowdin
-        // too, I wanted to add one profile here.
+    val translatorsFile = File(srcDir, "translators.json")
 
-        "cvnertnc" to "https://avatars.githubusercontent.com/u/148134890?v=4",
-    )
+    val fetchTranslators = tasks.register("fetchTranslators") {
+        description = "Fetch the translator list shown on the about screen"
 
-    val urlConnection = if (crowdinApiKey.isNotBlank()) {
-        logger.lifecycle("Found Crowdin API key")
+        outputs.file(translatorsFile)
+        outputs.upToDateWhen { translatorsFile.exists() }
 
-        val url = URL("https://crowdin.com/api/v2/projects/$crowdinProjectId/members")
-        (url.openConnection() as HttpURLConnection).apply {
-            setRequestProperty("authorization", "Bearer $crowdinApiKey")
-        }
-    } else {
-        val url = URL("https://github.com/frknkrc44/HMA-OSS/releases/latest/download/translators.json")
-        url.openConnection() as HttpURLConnection
-    }
+        doLast {
+            if (!srcDir.exists()) srcDir.mkdirs()
 
-    val inputStream = DataInputStream(urlConnection.getInputStream())
-    val str = String(inputStream.readAllBytes())
-    inputStream.close()
-    urlConnection.disconnect()
+            val translatorsMap = mutableMapOf(
+                // I used GitHub to get translations before moving to Crowdin.
+                // Since nearly all of GitHub translators are listed in Crowdin
+                // too, I wanted to add one profile here.
 
-    val json = JsonParser.parseString(str).asJsonObject
+                "cvnertnc" to "https://avatars.githubusercontent.com/u/148134890?v=4",
+            )
 
-    if (crowdinApiKey.isNotBlank()) {
-        val translators = json.getAsJsonArray("data")
+            val useCrowdin = crowdinApiKey.isNotBlank()
 
-        for (item in translators) {
-            val translator = item.asJsonObject.getAsJsonObject("data")
-            val avatarUrl = translator.get("avatarUrl").asString
-            val username = translator.get("username").asString
-            val fullName = try {
-                translator.get("fullName").asString
-            } catch (_: Throwable) {
-                ""
+            val downloaded = runCatching {
+                val url = if (useCrowdin) {
+                    logger.lifecycle("Found Crowdin API key")
+
+                    URL("https://crowdin.com/api/v2/projects/$crowdinProjectId/members")
+                } else {
+                    URL("https://github.com/frknkrc44/HMA-OSS/releases/latest/download/translators.json")
+                }
+
+                val urlConnection = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 15000
+
+                    if (useCrowdin) {
+                        setRequestProperty("authorization", "Bearer $crowdinApiKey")
+                    }
+                }
+
+                try {
+                    DataInputStream(urlConnection.inputStream).use { String(it.readAllBytes()) }
+                } finally {
+                    urlConnection.disconnect()
+                }
+            }.getOrElse { cause ->
+                logger.warn("Cannot fetch the translator list (${cause.message}), keeping the local one")
+
+                if (!translatorsFile.exists()) {
+                    translatorsFile.writeText(JSONObject(translatorsMap).toJSONString())
+                }
+
+                return@doLast
             }
 
-            if (fullName.isNotEmpty() && fullName != username) {
-                translatorsMap["$fullName ($username)"] = avatarUrl
+            val json = JsonParser.parseString(downloaded).asJsonObject
+
+            if (useCrowdin) {
+                val translators = json.getAsJsonArray("data")
+
+                for (item in translators) {
+                    val translator = item.asJsonObject.getAsJsonObject("data")
+                    val avatarUrl = translator.get("avatarUrl").asString
+                    val username = translator.get("username").asString
+                    val fullName = try {
+                        translator.get("fullName").asString
+                    } catch (_: Throwable) {
+                        ""
+                    }
+
+                    if (fullName.isNotEmpty() && fullName != username) {
+                        translatorsMap["$fullName ($username)"] = avatarUrl
+                    } else {
+                        translatorsMap[username] = avatarUrl
+                    }
+                }
             } else {
-                translatorsMap[username] = avatarUrl
+                json.keySet().forEach { translatorsMap[it] = json.get(it).asString }
             }
+
+            translatorsFile.writeText(JSONObject(translatorsMap).toJSONString())
         }
-    } else {
-        json.keySet().forEach { translatorsMap[it] = json.get(it).asString }
     }
 
-    val translatorJson = JSONObject(translatorsMap).toJSONString()
-    File(srcDir, "translators.json").writeText(translatorJson)
+    tasks.matching {
+        it.name.startsWith("merge") && it.name.endsWith("Assets")
+    }.configureEach {
+        dependsOn(fetchTranslators)
+    }
 }
 
 android {

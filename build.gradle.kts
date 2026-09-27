@@ -19,7 +19,7 @@ fun String.execute(currentWorkingDir: File = file("./")): String {
 }
 
 val localProperties = Properties()
-localProperties.load(file("local.properties").inputStream())
+file("local.properties").takeIf { it.exists() }?.inputStream()?.use { localProperties.load(it) }
 val ciBuild = providers.environmentVariable("CI").isPresent
 val officialBuild by extra(localProperties.getProperty("officialBuild", "false") == "true")
 
@@ -66,9 +66,15 @@ val gitVersionName: String get() {
     }
 }
 
-val gitCommitCount = "git rev-list refs/remotes/origin/master --count".execute().toInt()
+fun String.executeOrNull(): String? = runCatching { execute() }.getOrNull()
 
 // 432 is the count of commits before license changed
+val gitCommitCount = (
+        "git rev-list refs/remotes/origin/master --count".executeOrNull()
+            ?: "git rev-list HEAD --count".executeOrNull()
+            ?: "432"
+        ).toInt()
+
 val gitCommitCountAfterOss = gitCommitCount - 432
 
 val minSdkVer by extra(29)

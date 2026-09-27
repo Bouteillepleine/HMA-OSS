@@ -115,7 +115,7 @@ jobs:
                 github.rest.issues.lock({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
-                  issue_number: id,
+                  issue_number: lid,
                   lock_reason: "spam"
                 });
             }                

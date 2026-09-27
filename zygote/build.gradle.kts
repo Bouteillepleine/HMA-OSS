@@ -45,6 +45,7 @@ afterEvaluate {
         val signInfoTask = tasks.register("generate${variantCapped}SignInfo") {
             description = "Generate signature info for verification"
 
+            dependsOn(":app:assemble$variantCapped")
             outputs.file(outSrc)
             doLast {
                 addManagerApp(variantLowered)
@@ -80,7 +81,7 @@ afterEvaluate {
 
 fun addManagerApp(variant: String) {
     val builtFile = File(
-        layout.buildDirectory.get().asFile.toString().replace(project.name, "app"),
+        rootProject.project(":app").layout.buildDirectory.get().asFile,
         "outputs/apk/$variant/${rootProject.name}-${android.defaultConfig.versionName}-${variant}.apk",
     )
 

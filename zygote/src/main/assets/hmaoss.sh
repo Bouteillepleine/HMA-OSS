@@ -4,7 +4,7 @@
 
 set -e
 
-# INFO: This script gets moved to /data/adb/post-fs-data.d/hmaoss.sh
+# INFO: This script gets copied to /data/adb/boot-completed.d/hmaoss.sh
 
 # INFO: This script is utilized so that when HMA-OSS is disabled, it still can clean up its
 #         module.prop, making it not have traces of its old status.
