@@ -43,15 +43,24 @@ jobs:
 
       - name: Write key
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          KEY_STORE: ${{ secrets.KEY_STORE }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          ALIAS_KEY_PASSWORD: ${{ secrets.ALIAS_KEY_PASSWORD }}
+          CROWDIN_PROJECT_ID: ${{ secrets.CROWDIN_PROJECT_ID }}
+          CROWDIN_API_KEY: ${{ secrets.CROWDIN_LIST_MEMBERS_API_TOKEN }}
         run: |
-          echo officialBuild=true >> local.properties
-          echo storePassword='${{ secrets.KEY_STORE_PASSWORD }}' >> local.properties
-          echo keyAlias='${{ secrets.ALIAS }}' >> local.properties
-          echo keyPassword='${{ secrets.ALIAS_KEY_PASSWORD }}' >> local.properties
-          echo fileDir=`pwd`/key.jks >> local.properties
-          echo crowdinProjectId='${{ secrets.CROWDIN_PROJECT_ID }}' >> local.properties
-          echo crowdinApiKey='${{ secrets.CROWDIN_LIST_MEMBERS_API_TOKEN }}' >> local.properties
-          echo "${{ secrets.KEY_STORE }}" | base64 --decode > key.jks
+          {
+            echo "officialBuild=true"
+            echo "storePassword=$KEY_STORE_PASSWORD"
+            echo "keyAlias=$ALIAS"
+            echo "keyPassword=$ALIAS_KEY_PASSWORD"
+            echo "fileDir=$(pwd)/key.jks"
+            echo "crowdinProjectId=$CROWDIN_PROJECT_ID"
+            echo "crowdinApiKey=$CROWDIN_API_KEY"
+          } >> local.properties
+          printf '%s' "$KEY_STORE" | base64 --decode > key.jks
 
       - name: Cache gradle
         uses: actions/cache@v6
@@ -59,7 +68,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', 'gradle/libs.versions.toml') }}
           restore-keys: ${{ runner.os }}-gradle-
 
       - name: Gradle prebuild

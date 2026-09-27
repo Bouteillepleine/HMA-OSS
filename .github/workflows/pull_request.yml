@@ -41,7 +41,7 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.config/.android/debug.keystore
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', 'gradle/libs.versions.toml') }}
           restore-keys: ${{ runner.os }}-gradle-
 
       - name: Gradle prebuild
