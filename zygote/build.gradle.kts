@@ -58,7 +58,6 @@ afterEvaluate {
             }
         }
 
-        // the module zip is built from these, so they must never run before the copy
         tasks.matching {
             it.name in setOf(
                 "generate${variantCapped}Assets",

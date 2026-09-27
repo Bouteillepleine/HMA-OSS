@@ -78,7 +78,7 @@ object Logcat {
             }
         }
 
-        // mirror into logcat, but keep the footprint minimal outside of debugging
+        // add into logcat if available
         if (logdReady && (level >= Log.WARN || BuildConfig.DEBUG || service?.config?.detailLog == true)) {
             Log.println(level, "HMA-OSS", parsedMsg)
         }

@@ -164,7 +164,6 @@ class ContentProviderHook : IFrameworkHook {
     }
 
     private fun getCallingPackages(frame: EmulatedStackFrame): Array<String> {
-        // the caller picks this value and the framework validates it after us
         val claimed = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 frame.args.firstWithType<AttributionSource>().packageName
