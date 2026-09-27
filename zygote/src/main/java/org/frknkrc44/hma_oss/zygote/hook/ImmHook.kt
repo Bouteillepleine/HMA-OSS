@@ -277,7 +277,7 @@ class ImmHook : IFrameworkHook {
 
         val callingUserId = getUserFromCallingUid(callingUid)
 
-        val calculatedList = inList.filter { imInfo ->
+        val calculatedList = inList.filterNot { imInfo ->
             service.shouldHide(caller, imInfo.packageName, callingUserId)
         }
 
