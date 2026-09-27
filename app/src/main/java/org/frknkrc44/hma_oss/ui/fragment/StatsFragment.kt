@@ -23,10 +23,10 @@ import org.frknkrc44.hma_oss.R
 import org.frknkrc44.hma_oss.databinding.FragmentLogsBinding
 import org.frknkrc44.hma_oss.ui.adapter.StatAdapter
 
-class StatsFragment(
-    private val loadingIndicator: View,
-    private val toolbar: Toolbar,
-) : Fragment(R.layout.fragment_logs) {
+class StatsFragment : Fragment(R.layout.fragment_logs) {
+
+    private val loadingIndicator get() = parentFragment?.view?.findViewById<View>(R.id.loading_indicator)
+    private val toolbar get() = parentFragment?.view?.findViewById<Toolbar>(R.id.toolbar)
 
     private val binding by viewBinding(FragmentLogsBinding::bind)
     private val adapter by lazy { StatAdapter {
@@ -45,9 +45,9 @@ class StatsFragment(
     private var statCache: String? = null
 
     private fun updateLogs() {
-        loadingIndicator.isVisible = PackageHelper.refreshing
+        loadingIndicator?.isVisible = PackageHelper.refreshing
 
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             statCache = runCatching { ServiceClient.detailedFilterStats }.getOrNull()
             if (statCache == null) {
                 binding.serviceOff.visibility = View.VISIBLE
@@ -103,7 +103,7 @@ class StatsFragment(
         super.onResume()
 
         setupToolbar(
-            toolbar,
+            toolbar ?: return,
             title = getString(R.string.title_filter_logs),
             menuRes = R.menu.menu_stats,
             onMenuOptionSelected = this::onMenuOptionSelected,

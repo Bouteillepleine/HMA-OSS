@@ -67,6 +67,7 @@
     <string name="backup_restore_settings_templates">Settings templates</string>
     <string name="backup_restore_append">Append</string>
     <string name="backup_restore_items_count">%d items</string>
+    <string name="backup_restore_nothing_to_select">There is nothing to select here yet</string>
 
     <!-- App select -->
     <string name="list_show_system">Show system apps</string>
