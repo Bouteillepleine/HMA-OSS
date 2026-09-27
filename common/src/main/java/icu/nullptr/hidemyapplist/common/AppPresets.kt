@@ -20,22 +20,26 @@ class AppPresets private constructor() {
     private val presetList = mutableMapOf<String, BasePreset>()
     private val allAppsCache = mutableSetOf<String>()
 
-    private var manifestCacheKey: String? = null
-    private var manifestCacheData: String? = null
+    private val manifestCache = object : LinkedHashMap<String, String>(
+        MAX_CACHED_MANIFESTS, 0.75f, true
+    ) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) =
+            size > MAX_CACHED_MANIFESTS
+    }
 
     var loggerFunction: ((Int, () -> String) -> Unit)? = null
 
     companion object {
+        const val MAX_CACHED_MANIFESTS = 8
+
         val instance by lazy { AppPresets() }
     }
 
-    fun readManifest(sourceDir: String, zipFile: ZipFile): String {
-        manifestCacheData?.let {
-            if (manifestCacheKey == sourceDir) {
-                loggerFunction?.invoke(Log.VERBOSE) { "@readManifest returning cache for $sourceDir" }
+    fun readManifest(sourceDir: String, zipFile: ZipFile): String = synchronized(manifestCache) {
+        manifestCache[sourceDir]?.let {
+            loggerFunction?.invoke(Log.VERBOSE) { "@readManifest returning cache for $sourceDir" }
 
-                return it
-            }
+            return it
         }
 
         loggerFunction?.invoke(Log.VERBOSE) { "@readManifest reading manifest for $sourceDir" }
@@ -45,15 +49,13 @@ class AppPresets private constructor() {
             String(it.readBytes(), Charsets.US_ASCII)
         }
 
-        manifestCacheKey = sourceDir
-        manifestCacheData = manifest
+        manifestCache[sourceDir] = manifest
 
         return manifest
     }
 
-    private fun clearManifestCache() {
-        manifestCacheKey = null
-        manifestCacheData = null
+    private fun clearManifestCache() = synchronized(manifestCache) {
+        manifestCache.clear()
     }
 
     val presetNames by lazy { presetList.keys }
