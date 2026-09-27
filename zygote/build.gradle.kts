@@ -40,16 +40,43 @@ afterEvaluate {
         val variantCapped = variant.name.replaceFirstChar { it.titlecase(Locale.ROOT) }
         val variantLowered = variant.name.lowercase(Locale.ROOT)
 
+        val managerApk = rootProject.project(":app").layout.buildDirectory.file(
+            "outputs/apk/$variantLowered/" +
+                    "${rootProject.name}-${android.defaultConfig.versionName}-$variantLowered.apk"
+        )
+        val managerAsset = File(
+            android.sourceSets[variantLowered].assets.srcDirs.first(), "manager.apk")
+
+        val managerAppTask = tasks.register("copy${variantCapped}ManagerApp") {
+            description = "Place the manager app into the module assets"
+
+            dependsOn(":app:assemble$variantCapped")
+            inputs.file(managerApk)
+            outputs.file(managerAsset)
+            doLast {
+                managerApk.get().asFile.copyTo(managerAsset, overwrite = true)
+            }
+        }
+
+        // the module zip is built from these, so they must never run before the copy
+        tasks.matching {
+            it.name in setOf(
+                "generate${variantCapped}Assets",
+                "merge${variantCapped}Assets",
+                "mergeMagisk$variantCapped",
+                "zipMagisk$variantCapped",
+            ) || it.name.contains("lint", ignoreCase = true)
+        }.configureEach {
+            dependsOn(managerAppTask)
+        }
+
         val outSrcDir = layout.buildDirectory.dir("generated/source/signInfo/${variantLowered}")
         val outSrc = outSrcDir.get().file("org/frknkrc44/hma_oss/zygote/Magic.java")
         val signInfoTask = tasks.register("generate${variantCapped}SignInfo") {
             description = "Generate signature info for verification"
 
-            dependsOn(":app:assemble$variantCapped")
             outputs.file(outSrc)
             doLast {
-                addManagerApp(variantLowered)
-
                 val sign = android.buildTypes[variantLowered].signingConfig
                 outSrc.asFile.parentFile.mkdirs()
                 val certificateInfo = KeystoreHelper.getCertificateInfo(
@@ -77,22 +104,6 @@ afterEvaluate {
         val srcSet = objects.sourceDirectorySet("magic", "magic").srcDir(outSrcDir)
         kotlinCompileTask.source(srcSet)
     }
-}
-
-fun addManagerApp(variant: String) {
-    val builtFile = File(
-        rootProject.project(":app").layout.buildDirectory.get().asFile,
-        "outputs/apk/$variant/${rootProject.name}-${android.defaultConfig.versionName}-${variant}.apk",
-    )
-
-    if (!builtFile.exists()) {
-        throw GradleException("The manager app for $variant ($builtFile) is not built yet")
-    }
-
-    builtFile.copyTo(
-        File(android.sourceSets[variant].assets.srcDirs.first(), "manager.apk"),
-        overwrite = true,
-    )
 }
 
 zygisk {

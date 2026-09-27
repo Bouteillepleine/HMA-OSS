@@ -143,7 +143,8 @@ afterEvaluate {
     }
 
     tasks.matching {
-        it.name.startsWith("merge") && it.name.endsWith("Assets")
+        (it.name.startsWith("merge") && it.name.endsWith("Assets")) ||
+                it.name.contains("lint", ignoreCase = true)
     }.configureEach {
         dependsOn(fetchTranslators)
     }
