@@ -148,7 +148,6 @@ zygisk {
     description = "A Zygisk module to hide your app list, settings, package installers and some more."
     entrypoint = "org.frknkrc44.hma_oss.zygote.ZygoteEntry"
     archiveName = "${rootProject.name}-ZYGISK-${android.defaultConfig.versionName}"
-    updateJson = "https://furkank.net/hma_oss_update_checker.json"
     isAddVariantToArchiveName = true
 }
 
