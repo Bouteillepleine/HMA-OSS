@@ -274,7 +274,7 @@ class BackupRestoreFragment : Fragment(R.layout.fragment_backup_restore) {
             val emptyView = LayoutListEmptyBinding.inflate(layoutInflater)
             emptyView.root.isVisible = true
             emptyView.listEmptyIcon.setImageResource(R.drawable.sentiment_very_dissatisfied_24px)
-            emptyView.listEmptyText.isVisible = false
+            emptyView.listEmptyText.setText(R.string.backup_restore_nothing_to_select)
             dialog.setView(emptyView.root)
         }
 
