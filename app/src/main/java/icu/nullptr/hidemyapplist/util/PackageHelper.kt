@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import org.frknkrc44.hma_oss.BuildConfig
 import org.frknkrc44.hma_oss.R
 import java.text.Collator
+import java.util.Locale
 
 object PackageHelper {
     const val TAG = "PackageHelper"
@@ -38,12 +39,27 @@ object PackageHelper {
     )
 
     object Comparators {
+        @Volatile
+        private var cachedLocale: Locale? = null
+
+        @Volatile
+        private var cachedCollator: Collator? = null
+
+        private fun collator(locale: Locale): Collator {
+            cachedCollator?.let { if (locale == cachedLocale) return it }
+
+            return Collator.getInstance(locale).also {
+                cachedLocale = locale
+                cachedCollator = it
+            }
+        }
+
         val byLabel = Comparator<String> { o1, o2 ->
             try {
                 val locale = getLocale()
                 val n1 = loadAppLabel(o1).lowercase(locale)
                 val n2 = loadAppLabel(o2).lowercase(locale)
-                Collator.getInstance(locale).compare(n1, n2)
+                collator(locale).compare(n1, n2)
             } catch (_: Throwable) {
                 byPackageName.compare(o1, o2)
             }
@@ -52,7 +68,7 @@ object PackageHelper {
             val locale = getLocale()
             val n1 = o1.lowercase(locale)
             val n2 = o2.lowercase(locale)
-            Collator.getInstance(locale).compare(n1, n2)
+            collator(locale).compare(n1, n2)
         }
         val byInstallTime = Comparator<String> { o1, o2 ->
             try {
@@ -144,7 +160,12 @@ object PackageHelper {
             PrefManager.SortMethod.BY_UPDATE_TIME -> Comparators.byUpdateTime
         }
         if (PrefManager.appFilter_reverseOrder) comparator = comparator.reversed()
-        val list = appList.first().sortedWith(firstComparator.then(comparator))
+
+        val unsorted = appList.first()
+        val list = withContext(Dispatchers.Default) {
+            unsorted.sortedWith(firstComparator.then(comparator))
+        }
+
         appList.emit(list)
     }
 
