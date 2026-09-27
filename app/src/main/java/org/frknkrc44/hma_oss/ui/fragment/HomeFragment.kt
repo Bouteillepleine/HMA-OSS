@@ -45,12 +45,12 @@ import icu.nullptr.hidemyapplist.ui.util.setEdge2EdgeFlags
 import icu.nullptr.hidemyapplist.ui.util.setupToolbar
 import icu.nullptr.hidemyapplist.ui.util.showToast
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.frknkrc44.hma_oss.BuildConfig
 import org.frknkrc44.hma_oss.R
 import org.frknkrc44.hma_oss.databinding.FragmentHomeBinding
-import kotlin.concurrent.thread
 
 /**
  * A simple [Fragment] subclass.
@@ -286,26 +286,25 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     fun waitForService() {
-        var serviceVersion = ServiceClient.serviceVersion
-        var workMode = ServiceClient.managerWorkMode
-        loadEnabledIndicator(serviceVersion, workMode)
+        val serviceVersion = ServiceClient.serviceVersion
+        loadEnabledIndicator(serviceVersion, ServiceClient.managerWorkMode)
         if (serviceVersion > 0) {
             return
         }
 
-        thread {
-            var count = 0
+        viewLifecycleOwner.lifecycleScope.launch {
+            val foundVersion = withContext(Dispatchers.IO) {
+                var count = 0
 
-            while (ServiceClient.serviceVersion.also { serviceVersion = it } <= 0 && count++ < 100) {
-                Thread.sleep(100)
+                while (ServiceClient.serviceVersion <= 0 && count++ < 100) {
+                    delay(100)
+                }
+
+                ServiceClient.serviceVersion
             }
 
-            if (serviceVersion > 0) {
-                workMode = ServiceClient.managerWorkMode
-
-                lifecycleScope.launch {
-                    loadEnabledIndicator(serviceVersion, workMode)
-                }
+            if (foundVersion > 0) {
+                loadEnabledIndicator(foundVersion, ServiceClient.managerWorkMode)
             }
         }
     }
@@ -434,28 +433,27 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             return
         }
 
-        fetchLatestUpdate { updateInfo ->
-            if (updateInfo.versionName != BuildConfig.VERSION_NAME) {
-                withContext(Dispatchers.Main) {
-                    MaterialAlertDialogBuilder(requireContext())
-                        .setCancelable(false)
-                        .setTitle(getString(R.string.home_new_update, updateInfo.versionName))
-                        .setMessage(updateInfo.content)
-                        .setPositiveButton("GitHub") { _, _ ->
-                            startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    updateInfo.downloadUrl.toUri()
-                                )
-                            )
-                        }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setOnDismissListener {
-                            hmaApp.updateDialogSkipped = true
-                        }
-                        .show()
-                }
+        fetchLatestUpdate(viewLifecycleOwner.lifecycleScope) { updateInfo ->
+            if (updateInfo.versionName == BuildConfig.VERSION_NAME || !isAdded) {
+                return@fetchLatestUpdate
             }
+
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(getString(R.string.home_new_update, updateInfo.versionName))
+                .setMessage(updateInfo.content)
+                .setPositiveButton("GitHub") { _, _ ->
+                    startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            updateInfo.downloadUrl.toUri()
+                        )
+                    )
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .setOnDismissListener {
+                    hmaApp.updateDialogSkipped = true
+                }
+                .show()
         }
     }
 
