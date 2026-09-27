@@ -5,10 +5,9 @@ import android.widget.Filterable
 import androidx.recyclerview.widget.RecyclerView
 import icu.nullptr.hidemyapplist.common.CollectionUtils.sync
 import icu.nullptr.hidemyapplist.service.PrefManager
-import icu.nullptr.hidemyapplist.ui.util.get
+import icu.nullptr.hidemyapplist.ui.util.getOrNull
 import icu.nullptr.hidemyapplist.ui.view.AppItemView
 import icu.nullptr.hidemyapplist.util.PackageHelper
-import kotlinx.coroutines.runBlocking
 import org.frknkrc44.hma_oss.BuildConfig
 
 abstract class AppSelectAdapter(
@@ -22,9 +21,9 @@ abstract class AppSelectAdapter(
 
     private inner class AppFilter : Filter() {
         override fun performFiltering(constraint: CharSequence): FilterResults {
-            return runBlocking {
+            return run {
                 val constraintLowered = constraint.toString().trim().lowercase()
-                val filteredList = PackageHelper.appList.get().filter {
+                val filteredList = (PackageHelper.appList.getOrNull() ?: listOf()).filter {
                     if (firstFilter?.invoke(it) == false) return@filter false
                     if (!PrefManager.appFilter_showSystem && PackageHelper.isSystem(it)) return@filter false
                     if (it == BuildConfig.APPLICATION_ID && hideMyself) return@filter false

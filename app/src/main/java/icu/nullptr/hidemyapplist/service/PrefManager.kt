@@ -8,7 +8,7 @@ import androidx.core.content.edit
 import icu.nullptr.hidemyapplist.MyApp.Companion.hmaApp
 import icu.nullptr.hidemyapplist.common.Constants
 import icu.nullptr.hidemyapplist.data.AppConstants
-import icu.nullptr.hidemyapplist.ui.util.get
+import icu.nullptr.hidemyapplist.ui.util.getOrNull
 import icu.nullptr.hidemyapplist.util.PackageHelper.findEnabledAppComponent
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
@@ -71,7 +71,7 @@ object PrefManager {
         set(value) = pref.edit { putString(PREF_THEME_COLOR, value) }
 
     var hideIcon: Boolean
-        get() = isLauncherIconInvisible.get()
+        get() = isLauncherIconInvisible.getOrNull() ?: (findEnabledAppComponent(hmaApp) == null)
         set(value) {
             val enabled = findEnabledAppComponent(hmaApp)
             if (value && enabled != null) {

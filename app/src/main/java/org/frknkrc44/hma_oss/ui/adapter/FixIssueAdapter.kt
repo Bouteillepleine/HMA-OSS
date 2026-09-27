@@ -78,7 +78,11 @@ class FixIssueAdapter(
     }
 
     private fun migrateOrUninstallOnly(migrateData: Boolean, packageName: String) {
-        if (migrateData && !ServiceClient.migrateData(packageName)) {
+        val migrated = migrateData && runCatching {
+            ServiceClient.migrateData(packageName)
+        }.getOrDefault(false)
+
+        if (migrateData && !migrated) {
             showMigrateStatusDialog(false)
             return
         }

@@ -157,11 +157,7 @@ class BulkHooker {
             return false
         }
 
-        while (
-            !element.hookFinished &&
-            curClazz != null &&
-            curClazz.javaClass.simpleName != "Object"
-        ) {
+        while (!element.hookFinished && curClazz != null) {
             resolveExecutable(curClazz, element.methodName, element.argumentCount)?.let { executable ->
                 logD(ZygoteEntry.TAG) { "Hooked constructor: $executable" }
 
@@ -241,11 +237,7 @@ class BulkHooker {
             }
 
             var methods = listOf<Executable>()
-            while (
-                methods.isEmpty() &&
-                curClazz != null &&
-                curClazz.javaClass.simpleName != "Object"
-            ) {
+            while (methods.isEmpty() && curClazz != null) {
                 methods = methodNames.mapNotNull {
                     resolveExecutable(curClazz, it, argumentCount)
                 }

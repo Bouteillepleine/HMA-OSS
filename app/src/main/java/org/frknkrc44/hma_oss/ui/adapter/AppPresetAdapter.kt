@@ -8,7 +8,6 @@ import icu.nullptr.hidemyapplist.service.ServiceClient
 import icu.nullptr.hidemyapplist.ui.adapter.AppSelectAdapter
 import icu.nullptr.hidemyapplist.ui.view.AppItemView
 import icu.nullptr.hidemyapplist.util.PackageHelper
-import kotlinx.coroutines.runBlocking
 
 class AppPresetAdapter(
     private val presetName: String
@@ -43,7 +42,7 @@ class AppPresetAdapter(
     private inner class PresetFilter : Filter() {
 
         override fun performFiltering(constraint: CharSequence): FilterResults {
-            return runBlocking {
+            return run {
                 val constraintLowered = constraint.toString().trim().lowercase()
                 val filteredList = packages.filter {
                     if (constraintLowered.isEmpty()) return@filter true

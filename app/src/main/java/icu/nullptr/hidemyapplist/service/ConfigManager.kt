@@ -45,15 +45,20 @@ object ConfigManager {
         try {
             val rawConfig = ServiceClient.config
             config = JsonConfig.parse(rawConfig)
-        } catch (_: Throwable) {
-            // ignore the issues
+        } catch (cause: Throwable) {
+            log(Log.ERROR, TAG, "Failed to load the config, using the defaults: " +
+                    cause.stackTraceToString())
         }
 
         config.configVersion = BuildConfig.CONFIG_VERSION
     }
 
     fun saveConfig() {
-        ServiceClient.config = config.toString()
+        try {
+            ServiceClient.config = config.toString()
+        } catch (cause: Throwable) {
+            log(Log.ERROR, TAG, "Failed to save the config: " + cause.stackTraceToString())
+        }
     }
 
     var detailLog: Boolean
@@ -314,15 +319,7 @@ object ConfigManager {
 
     fun getRawConfig(deepCopy: Boolean): JsonConfig {
         if (deepCopy) {
-            val scopeCopy = config.scope.toMutableMap()
-            val templateCopy = config.templates.toMutableMap()
-            val settingsTemplateCopy = config.settingsTemplates.toMutableMap()
-
-            return config.copy(
-                scope = scopeCopy,
-                templates = templateCopy,
-                settingsTemplates = settingsTemplateCopy,
-            )
+            return JsonConfig.parse(config.toString())
         }
 
         return config

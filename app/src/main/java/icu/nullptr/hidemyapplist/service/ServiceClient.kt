@@ -8,7 +8,9 @@ import icu.nullptr.hidemyapplist.common.Constants
 import icu.nullptr.hidemyapplist.common.IHMAService
 import icu.nullptr.hidemyapplist.util.FDUtils.readFromPipe
 import icu.nullptr.hidemyapplist.util.FDUtils.writeIntoPipe
+import org.frknkrc44.hma_oss.BuildConfig
 import java.lang.reflect.InvocationHandler
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
@@ -18,10 +20,26 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
 
     private class ServiceProxy(private val obj: IHMAService) : InvocationHandler {
         override fun invoke(proxy: Any?, method: Method, args: Array<out Any?>?): Any? {
-            val result = method.invoke(obj, *args.orEmpty())
-            if (result == null) Log.d(TAG, "Call service method ${method.name}")
-            else Log.d(TAG, "Call service method ${method.name} with result " + result.toString().take(20))
+            val result = try {
+                method.invoke(obj, *args.orEmpty())
+            } catch (cause: InvocationTargetException) {
+                throw cause.cause ?: cause
+            }
+
+            if (BuildConfig.DEBUG) {
+                if (result == null) Log.d(TAG, "Call service method ${method.name}")
+                else Log.d(TAG, "Call service method ${method.name} with result " + result.toString().take(20))
+            }
+
             return result
+        }
+    }
+
+    private inline fun runSafely(name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (cause: Throwable) {
+            Log.e(TAG, "Call to $name failed", cause)
         }
     }
 
@@ -55,13 +73,14 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
         return readFromPipe(descriptor)
     }
 
-    override fun clearLogs() {
+    override fun clearLogs() = runSafely("clearLogs") {
         service?.clearLogs()
     }
 
-    override fun handlePackageEvent(eventType: String?, packageName: String?, extras: Bundle?) {
-        service?.handlePackageEvent(eventType, packageName, extras)
-    }
+    override fun handlePackageEvent(eventType: String?, packageName: String?, extras: Bundle?) =
+        runSafely("handlePackageEvent") {
+            service?.handlePackageEvent(eventType, packageName, extras)
+        }
 
     override fun getPackagesForPreset(presetName: String) =
         service?.getPackagesForPreset(presetName)
@@ -80,11 +99,11 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
         forceStop(packageName, 0)
     }
 
-    override fun forceStop(packageName: String, userId: Int) {
+    override fun forceStop(packageName: String, userId: Int) = runSafely("forceStop") {
         service?.forceStop(packageName, userId)
     }
 
-    override fun log(level: Int, tag: String, message: String) {
+    override fun log(level: Int, tag: String, message: String) = runSafely("log") {
         service?.log(level, tag, message)
     }
 
@@ -95,17 +114,22 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
         userId: Int
     ) = service?.getPackageInfo(packageName, userId)
 
-    override fun listAllSettings(databaseName: String) = service?.listAllSettings(databaseName) ?: arrayOf()
+    override fun listAllSettings(databaseName: String) = try {
+        service?.listAllSettings(databaseName) ?: arrayOf()
+    } catch (cause: Throwable) {
+        Log.e(TAG, "Call to listAllSettings failed", cause)
+        arrayOf()
+    }
 
     override fun getLogFileLocation() = service?.logFileLocation ?: "the log file"
 
-    override fun reloadPresetsFromScratch() {
+    override fun reloadPresetsFromScratch() = runSafely("reloadPresetsFromScratch") {
         service?.reloadPresetsFromScratch()
     }
 
     override fun getDetailedFilterStats() = service?.detailedFilterStats
 
-    override fun clearFilterStats() {
+    override fun clearFilterStats() = runSafely("clearFilterStats") {
         service?.clearFilterStats()
     }
 
@@ -121,7 +145,7 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
 
     override fun readFD(type: Int) = service?.readFD(type)
 
-    override fun writeFD(type: Int, fd: ParcelFileDescriptor) {
+    override fun writeFD(type: Int, fd: ParcelFileDescriptor) = runSafely("writeFD") {
         service?.writeFD(type, fd)
     }
 
@@ -134,7 +158,10 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
     override fun migrateData(packageName: String) = service?.migrateData(packageName) ?: false
 
     override fun reloadConfigFromFile() {
-        service?.reloadConfigFromFile()
+        runSafely("reloadConfigFromFile") {
+            service?.reloadConfigFromFile()
+        }
+
         ConfigManager.init()
     }
 
