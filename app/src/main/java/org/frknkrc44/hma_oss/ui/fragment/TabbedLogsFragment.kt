@@ -40,8 +40,8 @@ class TabbedLogsFragment : Fragment() {
             adapter = object : FragmentStateAdapter(childFragmentManager, lifecycle) {
                 override fun createFragment(index: Int): Fragment {
                     return when (index) {
-                        0 -> LogsFragment(binding.loadingIndicator, binding.toolbar)
-                        1 -> StatsFragment(binding.loadingIndicator, binding.toolbar)
+                        0 -> LogsFragment()
+                        1 -> StatsFragment()
                         else -> throw UnsupportedOperationException("Invalid tab index: $index")
                     }
                 }

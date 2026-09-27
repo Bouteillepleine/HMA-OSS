@@ -11,7 +11,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import dev.androidbroadcast.vbpd.viewBinding
-import icu.nullptr.hidemyapplist.MyApp
 import icu.nullptr.hidemyapplist.common.OSUtils
 import icu.nullptr.hidemyapplist.service.PrefManager
 import icu.nullptr.hidemyapplist.service.ServiceClient
@@ -19,17 +18,19 @@ import icu.nullptr.hidemyapplist.ui.adapter.LogAdapter
 import icu.nullptr.hidemyapplist.ui.util.contentResolver
 import icu.nullptr.hidemyapplist.ui.util.setupToolbar
 import icu.nullptr.hidemyapplist.ui.util.showToast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.frknkrc44.hma_oss.R
 import org.frknkrc44.hma_oss.databinding.FragmentLogsBinding
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class LogsFragment(
-    private val loadingIndicator: View,
-    private val toolbar: Toolbar,
-) : Fragment(R.layout.fragment_logs) {
+class LogsFragment : Fragment(R.layout.fragment_logs) {
+
+    private val loadingIndicator get() = parentFragment?.view?.findViewById<View>(R.id.loading_indicator)
+    private val toolbar get() = parentFragment?.view?.findViewById<Toolbar>(R.id.toolbar)
 
     private val binding by viewBinding(FragmentLogsBinding::bind)
     private val adapter by lazy { LogAdapter(requireContext()) }
@@ -42,9 +43,10 @@ class LogsFragment(
                 showToast(R.string.logs_empty)
                 return@save
             }
-            contentResolver.openOutputStream(uri).use { output ->
-                if (output == null) showToast(R.string.home_export_failed)
-                else {
+            val saved = runCatching {
+                contentResolver.openOutputStream(uri).use { output ->
+                    checkNotNull(output)
+
                     output.write(
                         OSUtils.collectOSInfo(
                             requireContext(),
@@ -55,8 +57,9 @@ class LogsFragment(
                     output.write("\n\n".toByteArray())
                     output.write(logCache!!.toByteArray())
                 }
-            }
-            showToast(R.string.logs_saved)
+            }.isSuccess
+
+            showToast(if (saved) R.string.logs_saved else R.string.home_export_failed)
         }
 
     private fun updateLogs() {
@@ -64,18 +67,23 @@ class LogsFragment(
 
         if (binding.serviceOff.isVisible) return
 
-        loadingIndicator.isVisible = true
+        loadingIndicator?.isVisible = true
 
-        MyApp.hmaApp.globalScope.launch {
-            logCache = try {
-                ServiceClient.logs
-            } catch (_: Throwable) {
-                "[ERROR] <01-01 01:01:01> (${getString(R.string.app_name)}) Cannot read logs due to Binder issues, try reading ${ServiceClient.logFileLocation} manually"
-            }
+        val readFailedLog = "[ERROR] <01-01 01:01:01> (${getString(R.string.app_name)})" +
+                " Cannot read logs due to Binder issues, try reading" +
+                " ${ServiceClient.logFileLocation} manually"
 
-            val raw = logCache?.split("\n")
-            if (raw != null) {
-                val logList = buildList {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val logList = withContext(Dispatchers.Default) {
+                logCache = try {
+                    ServiceClient.logs
+                } catch (_: Throwable) {
+                    readFailedLog
+                }
+
+                val raw = logCache?.split("\n") ?: listOf()
+
+                buildList {
                     val cur = StringBuilder()
                     for (line in raw) {
                         if (line.startsWith('[')) {
@@ -94,17 +102,15 @@ class LogsFragment(
                     }
                     if (!PrefManager.logFilter_reverseOrder) reverse()
                 }
-
-                lifecycleScope.launch {
-                    loadingIndicator.isVisible = false
-                    adapter.logs = logList
-                }
             }
+
+            loadingIndicator?.isVisible = false
+            adapter.logs = logList
         }
     }
 
     private fun onMenuOptionSelected(item: MenuItem) {
-        if (loadingIndicator.isVisible) return
+        if (loadingIndicator?.isVisible == true) return
 
         when (item.itemId) {
             R.id.menu_refresh -> updateLogs()
@@ -153,6 +159,8 @@ class LogsFragment(
 
     override fun onResume() {
         super.onResume()
+
+        val toolbar = toolbar ?: return
 
         setupToolbar(
             toolbar,
