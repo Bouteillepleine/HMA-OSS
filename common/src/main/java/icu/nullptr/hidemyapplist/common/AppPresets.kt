@@ -20,37 +20,38 @@ class AppPresets private constructor() {
     private val presetList = mutableMapOf<String, BasePreset>()
     private val allAppsCache = mutableSetOf<String>()
 
-    private val manifestDataCache = mutableMapOf<String, String>()
+    private val manifestCache = object : LinkedHashMap<String, String>(
+        MAX_CACHED_MANIFESTS, 0.75f, true
+    ) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) =
+            size > MAX_CACHED_MANIFESTS
+    }
 
     var loggerFunction: ((Int, () -> String) -> Unit)? = null
 
     companion object {
+        const val MAX_CACHED_MANIFESTS = 8
+
         val instance by lazy { AppPresets() }
     }
 
-    fun readManifest(packageName: String, zipFile: ZipFile): String {
-        // Run gc immediately if runs out of free memory
-        if (Runtime.getRuntime().freeMemory() < 2048000) {
-            manifestDataCache.clear()
-            System.gc()
-            loggerFunction?.invoke(Log.VERBOSE) { "@readManifest tried to clear the memory" }
+    fun readManifest(sourceDir: String, zipFile: ZipFile): String = synchronized(manifestCache) {
+        manifestCache[sourceDir]?.let {
+            loggerFunction?.invoke(Log.VERBOSE) { "@readManifest returning cache for $sourceDir" }
+
+            return it
         }
 
-        var cache = manifestDataCache[packageName]
-        if (cache == null) {
-            loggerFunction?.invoke(Log.VERBOSE) { "@readManifest cache is null, reading manifest for $packageName" }
+        loggerFunction?.invoke(Log.VERBOSE) { "@readManifest reading manifest for $sourceDir" }
 
-            val manifestFile = zipFile.getInputStream(
-                zipFile.getEntry("AndroidManifest.xml")
-            )
-            val manifestBytes = manifestFile.use { it.readBytes() }
-            cache = String(manifestBytes, Charsets.US_ASCII)
-            manifestDataCache[packageName] = cache
-        } else {
-            loggerFunction?.invoke(Log.VERBOSE) { "@readManifest returning cache for $packageName" }
+        val entry = zipFile.getEntry("AndroidManifest.xml") ?: return ""
+        val manifest = zipFile.getInputStream(entry).use {
+            String(it.readBytes(), Charsets.US_ASCII)
         }
 
-        return cache
+        manifestCache[sourceDir] = manifest
+
+        return manifest
     }
 
     val presetNames by lazy { presetList.keys }
@@ -117,7 +118,11 @@ class AppPresets private constructor() {
         }
 
         allAppsCache.sync(packageNames)
-        manifestDataCache.clear()
+        clearManifestCache()
+    }
+
+    private fun clearManifestCache() = synchronized(manifestCache) {
+        manifestCache.clear()
     }
 
     fun containsPackage(presetName: String, packageName: String) =
@@ -165,7 +170,7 @@ class AppPresets private constructor() {
         if (addedInAList)
             loggerFunction?.invoke(Log.DEBUG) { "Package add event handled for $packageName!" }
 
-        manifestDataCache.clear()
+        clearManifestCache()
 
         return
     }
