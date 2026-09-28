@@ -435,9 +435,11 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             return
         }
 
-        fetchLatestUpdate { updateInfo ->
+        fetchLatestUpdate(viewLifecycleOwner.lifecycleScope) { updateInfo ->
             if (updateInfo.versionName != BuildConfig.VERSION_NAME) {
                 withContext(Dispatchers.Main) {
+                    if (!isAdded) return@withContext
+
                     MaterialAlertDialogBuilder(requireContext())
                         .setCancelable(false)
                         .setTitle(getString(R.string.home_new_update, updateInfo.versionName))
