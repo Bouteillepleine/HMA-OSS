@@ -261,26 +261,14 @@ class ImmHook : IFrameworkHook {
 
         logD(TAG) { "@getInputMethodList: spoofed input method for $caller" }
 
-        val calculatedList = inList.filter { imInfo ->
-            service.shouldHide(caller, imInfo.packageName)
+        val fakeIMInfo = getFakeInputMethodInfo(caller)
+        if (!isIMExists(fakeIMInfo.packageName)) {
+            warnNotInstalledKeyboard("getInputMethodList*calculator", fakeIMInfo.packageName)
         }
+
+        val calculatedList = listOf(fakeIMInfo)
 
         logV(TAG) { "@getInputMethodList*calculator: $callingUid - Calculated: ${calculatedList.map { it.component }}" }
-
-        val fakeIMInfo = getFakeInputMethodInfo(caller)
-        val imExists = isIMExists(fakeIMInfo.packageName)
-        val calcListHasIM = calculatedList.any { it.packageName == fakeIMInfo.packageName }
-        if (!(imExists && calcListHasIM)) {
-            if (!imExists) {
-                warnNotInstalledKeyboard("getInputMethodList*calculator", fakeIMInfo.packageName)
-            }
-
-            if (!calcListHasIM) {
-                return (calculatedList + fakeIMInfo).sortedWith { info1, info2 ->
-                    info1.packageName.compareTo(info2.packageName)
-                }
-            }
-        }
 
         return calculatedList
     }
