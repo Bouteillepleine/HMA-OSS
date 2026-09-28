@@ -6,12 +6,21 @@ import icu.nullptr.hidemyapplist.common.Constants
 class InputMethodPreset : BasePreset(NAME) {
     companion object {
         const val NAME = "input_method"
+
+        private const val GBOARD_COMPONENT =
+            "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+        private const val ENABLED_INPUT_METHODS = "enabled_input_methods"
     }
 
     override val settingsKVPairs = listOf(
         ReplacementItem(
             Settings.Secure.DEFAULT_INPUT_METHOD,
-            "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME",
+            GBOARD_COMPONENT,
+            Constants.SETTINGS_SECURE,
+        ),
+        ReplacementItem(
+            ENABLED_INPUT_METHODS,
+            GBOARD_COMPONENT,
             Constants.SETTINGS_SECURE,
         ),
         ReplacementItem(

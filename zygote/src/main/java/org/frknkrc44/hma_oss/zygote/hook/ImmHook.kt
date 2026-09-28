@@ -14,7 +14,6 @@ import icu.nullptr.hidemyapplist.common.Constants
 import icu.nullptr.hidemyapplist.common.Utils.binderLocalScope
 import icu.nullptr.hidemyapplist.common.Utils.getCallingUser
 import icu.nullptr.hidemyapplist.common.Utils.getPackageUidCompat
-import icu.nullptr.hidemyapplist.common.Utils.getUserFromCallingUid
 import icu.nullptr.hidemyapplist.common.settings_presets.InputMethodPreset
 import org.frknkrc44.hma_oss.zygote.service.ReturnValue
 import org.frknkrc44.hma_oss.zygote.util.ContextUtils.application
@@ -276,28 +275,14 @@ class ImmHook : IFrameworkHook {
 
         logD(TAG) { "@getInputMethodList: spoofed input method for $caller" }
 
-        val callingUserId = getUserFromCallingUid(callingUid)
-
-        val calculatedList = inList.filter { imInfo ->
-            service.shouldHide(caller, imInfo.packageName, callingUserId)
-        }
-
-        logV(TAG) { "@getInputMethodList*calculator: $callingUid - Calculated: ${calculatedList.map { it.component }}" }
-
         val fakeIMInfo = getFakeInputMethodInfo(caller)
-        val imExists = isIMExists(fakeIMInfo.packageName)
-        val calcListHasIM = calculatedList.any { it.packageName == fakeIMInfo.packageName }
-        if (!(imExists && calcListHasIM)) {
-            if (!imExists) {
+        if (!isIMExists(fakeIMInfo.packageName)) {
                 warnNotInstalledKeyboard("getInputMethodList*calculator", fakeIMInfo.packageName)
             }
 
-            if (!calcListHasIM) {
-                return (calculatedList + fakeIMInfo).sortedWith { info1, info2 ->
-                    info1.packageName.compareTo(info2.packageName)
-                }
-            }
-        }
+        val calculatedList = listOf(fakeIMInfo)
+
+        logV(TAG) { "@getInputMethodList*calculator: $callingUid - Calculated: ${calculatedList.map { it.component }}" }
 
         return calculatedList
     }
