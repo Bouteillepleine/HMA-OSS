@@ -83,65 +83,50 @@ class ContentProviderHook : IFrameworkHook {
 
                     val result = returnValue.result as? Cursor ?: return@hookAfter
 
-                    val columns = mutableMapOf<String, MutableList<String?>>().apply {
-                        for (i in 0 ..< result.columnCount) {
-                            put(result.getColumnName(i), mutableListOf())
-                        }
-                    }
+                    val columnNames = Array(result.columnCount) { result.getColumnName(it) }
+                    val nameIndex = columnNames.indexOf(NV_PAIR[0])
+                    val valueIndex = columnNames.indexOf(NV_PAIR[1])
 
-                    logD(TAG) { "@spoofSetting LIST_QUERY columns: ${columns.keys}" }
+                    logD(TAG) { "@spoofSetting LIST_QUERY columns: ${columnNames.contentToString()}" }
 
-                    val keyColumn = columns["name"]
-                    val valueColumn = columns["value"]
-
-                    if (keyColumn == null || valueColumn == null) {
-                        logD(TAG) { "@spoofSettings LIST_QUERY invalid query: $caller ($keyColumn, $valueColumn)" }
+                    if (nameIndex < 0 || valueIndex < 0) {
+                        logD(TAG) { "@spoofSettings LIST_QUERY invalid query: $caller ($nameIndex, $valueIndex)" }
                         return@hookAfter
                     }
 
                     var filteredEntryCount = 0
+                    val rows = ArrayList<Array<String?>>(result.count.coerceAtLeast(0))
 
                     while (result.moveToNext()) {
-                        val name = result.getString(columns.keys.indexOf("name"))
-                        keyColumn.add(name)
+                        val row = Array<String?>(columnNames.size) { result.getString(it) }
+                        val name = row[nameIndex]
 
-                        val dbName = getOverriddenDatabaseName(database, name)
-                        val replacement = service.getSpoofedSetting(caller, name, dbName)
-                        val value = if (replacement != null) {
+                        val replacement = name?.let {
+                            service.getSpoofedSetting(caller, it, getOverriddenDatabaseName(database, it))
+                        }
+
+                        if (replacement != null) {
                             logD(TAG) { "@spoofSettings QUERY $name in $database replaced for $caller" }
 
+                            row[valueIndex] = replacement.value
                             filteredEntryCount++
-
-                            replacement.value
-                        } else {
-                            result.getString(columns.keys.indexOf("value"))
                         }
 
-                        valueColumn.add(value)
-
-                        if (columns.size > 2) {
-                            for (otherCol in columns.keys.filter { it !in NV_PAIR }) {
-                                val other = result.getString(columns.keys.indexOf(otherCol))
-
-                                columns[otherCol]!!.add(other)
-                            }
+                        rows.add(row)
                         }
+
+                    if (filteredEntryCount == 0) {
+                        result.moveToPosition(-1)
+                        return@hookAfter
                     }
 
                     service.increaseSettingsFilterCount(caller, filteredEntryCount)
 
-                    returnValue.result = MatrixCursor(columns.keys.toTypedArray(), columns.size).apply {
-                        val size = columns.values.first().size
-                        for (i in 0 ..< size) {
-                            val innerList = mutableListOf<String?>()
-
-                            columns.values.forEach { colVal ->
-                                innerList.add(colVal[i])
+                    returnValue.result = MatrixCursor(columnNames, rows.size).apply {
+                        rows.forEach(::addRow)
                             }
 
-                            addRow(innerList)
-                        }
-                    }
+                    result.close()
                 }
             }
 
