@@ -169,15 +169,17 @@ object ZLUtils {
     }
 
     fun findField(clazz: Class<*>, name: String): Field? {
-        var currentClazz: Class<*> = clazz
-        var field: Field? = null
+        var currentClazz: Class<*>? = clazz
 
-        while (field == null && currentClazz.javaClass.simpleName != "Object") {
-            field = runCatching { currentClazz.getField(name) }.getOrNull()
-            currentClazz = clazz.superclass.javaClass
+        while (currentClazz != null) {
+            val searched: Class<*> = currentClazz
+            val field = runCatching { searched.getDeclaredField(name) }.getOrNull()
+            if (field != null) return field.apply { isAccessible = true }
+
+            currentClazz = searched.superclass
         }
 
-        return field
+        return null
     }
 
     fun EmulatedStackFrame.shortyEquals(index: Int, shorty: Char): Boolean {
