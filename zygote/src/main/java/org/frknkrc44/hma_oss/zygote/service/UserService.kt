@@ -4,10 +4,10 @@ import android.content.AttributionSource
 import android.content.pm.IPackageManager
 import android.os.Build
 import android.os.Bundle
-import icu.nullptr.hidemyapplist.common.Constants.PROVIDER_AUTHORITY
+import icu.nullptr.hidemyapplist.common.Constants
 import icu.nullptr.hidemyapplist.common.Utils.getUserFromCallingUid
 import org.frknkrc44.hma_oss.common.BuildConfig
-import org.frknkrc44.hma_oss.zygote.util.ActivityManagerUtils.getContentProviderExternal
+import org.frknkrc44.hma_oss.zygote.util.ActivityManagerUtils
 import org.frknkrc44.hma_oss.zygote.util.ActivityManagerUtils.registerUidObserver
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logE
@@ -34,20 +34,35 @@ object UserService {
 
                 logD(TAG) { "Calculated user id: $userId" }
 
-                val provider = getContentProviderExternal(PROVIDER_AUTHORITY, userId)
-                assert (provider != null) {
-                    "Failed to get provider"
+                val provider = ActivityManagerUtils.getContentProviderExternal(
+                    Constants.PROVIDER_AUTHORITY, userId, null, null)
+                if (provider == null) {
+                    logE(TAG) { "Failed to get provider" }
+                    return
                 }
-                val extras = Bundle()
-                extras.putBinder("binder", service)
-                val reply = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val attr = AttributionSource.Builder(1000).setPackageName("android").build()
-                    provider?.call(attr, PROVIDER_AUTHORITY, "", null, extras)
-                } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.R) {
-                    provider?.call("android", null, PROVIDER_AUTHORITY, "", null, extras)
-                } else {
-                    provider?.call("android", PROVIDER_AUTHORITY, "", null, extras)
+
+                val reply = try {
+                    val extras = Bundle()
+                    extras.putBinder("binder", service)
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val attr = AttributionSource.Builder(Constants.UID_SYSTEM)
+                            .setPackageName("android").build()
+                        provider.call(attr, Constants.PROVIDER_AUTHORITY, "", null, extras)
+                    } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.R) {
+                        provider.call("android", null, Constants.PROVIDER_AUTHORITY, "", null, extras)
+                    } else {
+                        provider.call("android", Constants.PROVIDER_AUTHORITY, "", null, extras)
+                    }
+                } finally {
+                    runCatching {
+                        ActivityManagerUtils.removeContentProviderExternal(
+                            Constants.PROVIDER_AUTHORITY, null)
+                    }.onFailure {
+                        logE(TAG, it) { "Failed to release the external provider" }
+                    }
                 }
+
                 if (reply == null) {
                     logE(TAG) { "Failed to send binder to app" }
                     return
