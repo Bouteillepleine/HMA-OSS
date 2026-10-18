@@ -70,8 +70,14 @@ object Utils {
     }
 
     fun checkAPKFiles(appInfo: ApplicationInfo, onZipFile: (String, ZipFile) -> Boolean): Boolean {
-        return setOf(appInfo.sourceDir, appInfo.publicSourceDir).any { filePath ->
-            ZipFile(filePath).use { zipFile -> onZipFile(filePath, zipFile) }
+        val allLocations = setOfNotNull(appInfo.sourceDir, appInfo.publicSourceDir) +
+                (appInfo.splitSourceDirs ?: arrayOf()) +
+                (appInfo.splitPublicSourceDirs ?: arrayOf())
+
+        return allLocations.any { filePath ->
+            runCatching {
+                ZipFile(filePath).use { zipFile -> onZipFile(filePath, zipFile) }
+            }.getOrDefault(false)
         }
     }
 
