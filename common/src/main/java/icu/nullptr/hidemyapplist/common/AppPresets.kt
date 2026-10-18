@@ -123,9 +123,26 @@ class AppPresets private constructor() {
     fun containsPackage(presetName: String, packageName: String) =
         presetList[presetName]?.containsPackage(packageName) ?: false
 
+    private fun resolveAppInfo(
+        pms: IPackageManager,
+        packageName: String,
+        userIds: IntArray,
+    ): ApplicationInfo? {
+        for (userId in userIds) {
+            val appInfo = runCatching {
+                pms.getPackageInfoCompat(packageName, 0, userId)?.applicationInfo
+            }.getOrNull()
+
+            if (appInfo != null) return appInfo
+        }
+
+        return null
+    }
+
     fun handlePackageAdded(
         pms: IPackageManager,
         packageName: String,
+        userIds: IntArray,
         onModifyCache: (preset: String) -> Unit,
     ) {
         allAppsCache.add(packageName)
@@ -140,7 +157,7 @@ class AppPresets private constructor() {
         presetList.forEach {
             if (!it.value.containsPackage(packageName)) {
                 if (appInfo == null)
-                    appInfo = pms.getPackageInfoCompat(packageName, 0, 0)?.applicationInfo
+                    appInfo = resolveAppInfo(pms, packageName, userIds)
 
                 try {
                     if (appInfo != null && it.value.addPackageInfoPreset(appInfo)) {
@@ -155,7 +172,7 @@ class AppPresets private constructor() {
         }
 
         if (appInfo == null)
-            appInfo = pms.getPackageInfoCompat(packageName, 0, 0)?.applicationInfo
+            appInfo = resolveAppInfo(pms, packageName, userIds)
 
         if (appInfo != null)
             addedInAList = RiskyPackageUtils.instance.tryToAddIntoGMSConnectionList(appInfo) {
