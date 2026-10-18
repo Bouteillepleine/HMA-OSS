@@ -94,6 +94,7 @@ jobs:
           echo "releaseFile=$(ls zygote/build/outputs/magisk/release/*.zip)" >> $GITHUB_OUTPUT
           echo "debugFile=$(ls zygote/build/outputs/magisk/debug/*.zip)" >> $GITHUB_OUTPUT
           echo "ossNum=$(ls app/build/outputs/apk/debug/*.apk | awk -F '(/|.apk)' '{print $6}' | cut -f4 -d'-')" >> $GITHUB_OUTPUT
+          echo "translatorsFile=$(ls app/build/generated/assets/fetchReleaseTranslators/translators.json)" >> $GITHUB_OUTPUT
 
       - name: Upload release
         uses: actions/upload-artifact@v7
@@ -124,7 +125,7 @@ jobs:
           files: |
             ${{ steps.buildModule.outputs.releaseFile }}
             ${{ steps.buildModule.outputs.debugFile }}
-            app/src/main/assets/translators.json
+            ${{ steps.buildModule.outputs.translatorsFile }}
           tag_name: oss-${{ steps.buildModule.outputs.ossNum }}
 
       - name: Post to channel
