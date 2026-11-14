@@ -229,15 +229,19 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         logcatAvailable = true
         logI(TAG) { "Data dir: $dataDir" }
 
-        try {
-            // make the map issues easier to debug
-            Files.copy(
-                Path("/proc/self/maps"),
-                Path(dataDir, "maps_module_thread.txt"),
-                StandardCopyOption.REPLACE_EXISTING,
-            )
-        } catch (cause: Throwable) {
-            logE(TAG, cause) { "An error occurred while copying the map file" }
+        if (BuildConfig.DEBUG) {
+            try {
+                // make the map issues easier to debug
+                Files.copy(
+                    Path("/proc/self/maps"),
+                    Path(dataDir, "maps_module_thread.txt"),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (cause: Throwable) {
+                logE(TAG, cause) { "An error occurred while copying the map file" }
+            }
+        } else {
+            runCatching { File(dataDir, "maps_module_thread.txt").delete() }
         }
 
         true
