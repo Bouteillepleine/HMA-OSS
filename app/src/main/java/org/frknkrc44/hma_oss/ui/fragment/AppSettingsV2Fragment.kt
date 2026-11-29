@@ -87,6 +87,9 @@ class AppSettingsV2Fragment : Fragment(R.layout.fragment_settings) {
     private fun saveConfig() {
         when (viewModel.pack.mode) {
             AppConstants.APP_CONFIG_MODE_SINGLE -> {
+                // built from an unloaded config, saving would drop the real entry
+                if (!viewModel.pack.configLoaded) return
+
                 ConfigManager.setAppConfig(
                     viewModel.pack.app,
                     if (viewModel.pack.enabled) viewModel.pack.config else null,

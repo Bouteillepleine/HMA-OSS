@@ -38,7 +38,8 @@ class TemplateSettingsFragment : Fragment(R.layout.fragment_template_settings) {
                 .setTitle(if (delete) R.string.template_delete_title else R.string.template_name_invalid)
                 .setMessage(if (delete) R.string.template_delete else R.string.template_name_already_exist)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    saveResult(delete)
+                    // an invalid or taken name must not be saved over another template
+                    if (delete) saveResult(true)
                 }
             if (delete) builder.setNegativeButton(android.R.string.cancel, null)
             builder.show()

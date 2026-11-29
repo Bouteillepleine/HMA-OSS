@@ -1,7 +1,9 @@
 package icu.nullptr.hidemyapplist.service
 
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import icu.nullptr.hidemyapplist.common.Constants
@@ -37,6 +39,13 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
             ServiceProxy(IHMAService.Stub.asInterface(binder))
         ) as IHMAService
         binder.linkToDeath(this, 0)
+
+        // screens restored after process death never pass through Home
+        if (!ConfigManager.isLoaded) {
+            Handler(Looper.getMainLooper()).post {
+                if (!ConfigManager.isLoaded) ConfigManager.init()
+            }
+        }
     }
 
     override fun binderDied() {
@@ -71,10 +80,13 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
             val descriptor = service?.readFD(Constants.PARCEL_TYPE_CONFIG) ?: return "{}"
             return readFromPipe(descriptor)
         }
-        set(text) = writeFD(
-            Constants.PARCEL_TYPE_CONFIG,
-            writeIntoPipe(provider ?: return, text),
-        )
+        set(text) {
+            if (service == null) return
+
+            writeIntoPipe(provider ?: return, text).use {
+                writeFD(Constants.PARCEL_TYPE_CONFIG, it)
+            }
+        }
 
     fun forceStop(packageName: String) {
         forceStop(packageName, 0)

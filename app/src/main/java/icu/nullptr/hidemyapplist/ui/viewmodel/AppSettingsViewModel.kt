@@ -3,6 +3,7 @@ package icu.nullptr.hidemyapplist.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import icu.nullptr.hidemyapplist.common.JsonConfig
+import icu.nullptr.hidemyapplist.service.ConfigManager
 
 class AppSettingsViewModel(val pack: Pack) : ViewModel() {
 
@@ -22,5 +23,6 @@ class AppSettingsViewModel(val pack: Pack) : ViewModel() {
         val bulkApps: Array<String>?,
         val config: JsonConfig.AppConfig,
         val customSubtitle: String?,
+        val configLoaded: Boolean = ConfigManager.isLoaded,
     )
 }

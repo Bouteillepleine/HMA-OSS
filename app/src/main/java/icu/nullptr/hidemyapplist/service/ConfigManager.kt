@@ -41,7 +41,14 @@ object ConfigManager {
     private const val TAG = "ConfigManager"
     private var config = JsonConfig()
 
+    // a default config pushed before the real one is read would wipe the service copy
+    @Volatile
+    var isLoaded = false
+        private set
+
     fun init() {
+        if (ServiceClient.serviceVersion <= 0) return
+
         try {
             val rawConfig = ServiceClient.config
             config = JsonConfig.parse(rawConfig)
@@ -50,9 +57,15 @@ object ConfigManager {
         }
 
         config.configVersion = BuildConfig.CONFIG_VERSION
+        isLoaded = true
     }
 
     fun saveConfig() {
+        if (!isLoaded) {
+            Log.w(TAG, "Config is not loaded yet, skipping save")
+            return
+        }
+
         ServiceClient.config = config.toString()
     }
 
@@ -139,6 +152,10 @@ object ConfigManager {
 
     fun hasTemplate(name: String?): Boolean {
         return config.templates.containsKey(name)
+    }
+
+    fun hasSettingTemplate(name: String?): Boolean {
+        return config.settingsTemplates.containsKey(name)
     }
 
     fun getTemplateList(): MutableList<TemplateInfo> {
