@@ -39,7 +39,7 @@ open class InstallerHookTarget33 : InstallerHookTargetBase() {
         )!!.newInstance(
             VENDING_PACKAGE_NAME,
             psPackageInfo?.signingInfo,
-            VENDING_PACKAGE_NAME,
+            null,
             VENDING_PACKAGE_NAME,
             PackageInstaller.PACKAGE_SOURCE_STORE,
         )

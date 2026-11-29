@@ -246,18 +246,20 @@ class AppDataIsolationHook : IFrameworkHook {
                     STORAGE_MANAGER_SERVICE_CLASS,
                     "remountAppStorageDirs",
                 ) { _, frame, _ ->
-                    if (!voldHookSkipped && config.altVoldAppDataIsolation && config.skipSystemAppDataIsolation) {
+                    if (!voldHookSkipped && config.altVoldAppDataIsolation) {
                         @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
                         val pidPkgMap = frame.getArgument(1) as Map<*, *>
                         val keysToRemove = mutableSetOf<Any>()
+                        val skipSystem = config.skipSystemAppDataIsolation
 
                         for ((pid, value) in pidPkgMap.entrySet()) {
                             val packageName = value as String
 
-                            if (packageName in systemApps || packageName == BuildConfig.APP_PACKAGE_NAME) {
-                                logD(TAG) { "@remountAppStorageDirs SYSTEM $pid - $packageName is marked to remove" }
+                            if (packageName == BuildConfig.APP_PACKAGE_NAME ||
+                                (skipSystem && packageName in systemApps) ||
+                                service.isAppDataIsolationExcluded(packageName)) {
+                                logD(TAG) { "@remountAppStorageDirs $pid - $packageName is marked to remove" }
                                 keysToRemove += pid
-                                break
                             }
                         }
 

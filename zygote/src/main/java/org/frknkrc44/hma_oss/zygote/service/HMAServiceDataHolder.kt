@@ -55,7 +55,18 @@ class HMAServiceDataHolder {
         }.queries.add(query)
     }
 
-    fun clearUidCache() = uidHideCache.clear()
+    private val uidScopeCache = ConcurrentHashMap<Int, Boolean>()
+
+    fun cachedUidInScope(uid: Int): Boolean? = uidScopeCache[uid]
+
+    fun putUidInScope(uid: Int, inScope: Boolean) {
+        uidScopeCache[uid] = inScope
+    }
+
+    fun clearUidCache() {
+        uidHideCache.clear()
+        uidScopeCache.clear()
+    }
 
     fun increaseFilterCount(
         uid: Int?,

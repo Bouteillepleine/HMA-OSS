@@ -32,7 +32,7 @@ class InstallerHookTarget30 : InstallerHookTarget29() {
         )!!.newInstance(
             VENDING_PACKAGE_NAME,
             psPackageInfo?.signingInfo,
-            VENDING_PACKAGE_NAME,
+            null,
             VENDING_PACKAGE_NAME,
         )
     }

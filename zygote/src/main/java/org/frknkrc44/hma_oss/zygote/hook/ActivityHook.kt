@@ -3,7 +3,6 @@ package org.frknkrc44.hma_oss.zygote.hook
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.os.Build
-import icu.nullptr.hidemyapplist.common.Constants
 import icu.nullptr.hidemyapplist.common.Utils.getPackageName
 import org.frknkrc44.hma_oss.zygote.util.CollectionUtils.firstOrNullWithType
 import org.frknkrc44.hma_oss.zygote.util.CollectionUtils.firstWithType
@@ -49,7 +48,7 @@ class ActivityHook : IFrameworkHook {
                 if (list.isNullOrEmpty()) return@hookAfter
 
                 val callingUid = frame.dumpArgs().firstWithType<Int>()
-                if (callingUid == Constants.UID_SYSTEM) return@hookAfter
+                if (!service.isUidInScope(callingUid)) return@hookAfter
 
                 val callingApps = getPackagesForUidLocal(pms, callingUid)
                 val caller = callingApps.firstOrNull { service.isHookEnabled(it) }

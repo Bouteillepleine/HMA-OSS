@@ -3,11 +3,11 @@ package org.frknkrc44.hma_oss.zygote.hook
 import android.content.pm.PackageManager
 import android.os.Binder
 import android.os.Build
+import android.os.Process
 import org.frknkrc44.hma_oss.zygote.util.CollectionUtils.firstWithType
 import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.getPackagesForUidLocal
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.dumpArgs
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getArgument
-import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.COMPUTER_ENGINE_CLASS
 import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.PERMISSION_MANAGER_SERVICE_CLASS
 
 class PermissionManagerHook : PmsHookTargetBase() {
@@ -42,25 +42,29 @@ class PermissionManagerHook : PmsHookTargetBase() {
                 )
             }
 
+            // ComputerEngine and Context.checkPermission both end up here
             hookBefore(
-                arrayOf(COMPUTER_ENGINE_CLASS, PERMISSION_MANAGER_SERVICE_CLASS),
-                arrayOf("checkUidPermission"),
+                PERMISSION_MANAGER_SERVICE_CLASS,
+                "checkUidPermission",
             ) { methodName, frame, returnValue ->
                 val args = frame.dumpArgs()
+                val callingUid = if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                    args[4] as? Int
+                } else {
+                    Binder.getCallingUid()
+                }
 
                 applyPackageHiding(
                     methodName,
                     returnValue,
-                    {
-                        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
-                            args[4] as? Int
-                        } else {
-                            Binder.getCallingUid()
-                        }
-                    },
+                    { callingUid },
                     {
                         val uid = args.firstWithType<Int>()
-                        getPackagesForUidLocal(pms, uid).firstOrNull()
+                        if (uid == callingUid || uid % 100_000 < Process.FIRST_APPLICATION_UID) {
+                            null
+                        } else {
+                            getPackagesForUidLocal(pms, uid).firstOrNull()
+                        }
                     },
                     ::getPackagesForUidLocal,
                     PackageManager.PERMISSION_DENIED

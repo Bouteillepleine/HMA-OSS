@@ -62,6 +62,7 @@ import org.frknkrc44.hma_oss.zygote.util.PackageManagerUtils.isConflictingModule
 import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.binderLocalScope
 import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.ensureFileIsRW
 import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.findAndVerifyAppSignature
+import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.getPackagesForUidLocal
 import org.frknkrc44.hma_oss.zygote.util.UserManagerUtils
 import java.io.File
 import java.io.IOException
@@ -138,8 +139,11 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
                     }
                     loadPresetCache()
 
-                    configFileListener = object : FileObserver(configFile, CLOSE_WRITE or ATTRIB) {
+                    // watch the dir, config writes replace the file inode via rename
+                    configFileListener = object : FileObserver(File(dataDir), CLOSE_WRITE or MOVED_TO or ATTRIB) {
                         override fun onEvent(event: Int, path: String?) {
+                            if (path != configFile.name) return
+
                             if (writtenByManager) {
                                 writtenByManager = false
                                 return
@@ -372,6 +376,19 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
     fun getScope(packageName: String?) = getConfig().scope[packageName]
 
     fun isHookEnabled(packageName: String?) = getScope(packageName) != null
+
+    fun isUidInScope(uid: Int): Boolean {
+        if (uid == Constants.UID_SYSTEM) return false
+
+        return dataHolder.cachedUidInScope(uid) ?: cacheUidScope(uid, getPackagesForUidLocal(pms, uid))
+    }
+
+    fun cacheUidScope(uid: Int, apps: Array<String>?): Boolean {
+        val inScope = apps?.any { isHookEnabled(it) } == true
+        // unknown uids may be mid-install, resolve them again later
+        if (!apps.isNullOrEmpty()) dataHolder.putUidInScope(uid, inScope)
+        return inScope
+    }
 
     fun isAnySettingsReplacementsEnabled(packageName: String?) = getScope(packageName)?.let {
         it.applySettingsPresets.isNotEmpty() ||
@@ -620,6 +637,11 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
 
     override fun handlePackageEvent(eventType: String?, packageName: String?, extras: Bundle?) {
         if (eventType == null || packageName == null) return
+
+        // uids are reused after uninstall and gain packages on install
+        if (eventType == Intent.ACTION_PACKAGE_ADDED || eventType == Intent.ACTION_PACKAGE_REMOVED) {
+            dataHolder.clearUidCache()
+        }
 
         AppPresets.instance.apply {
             when (eventType) {

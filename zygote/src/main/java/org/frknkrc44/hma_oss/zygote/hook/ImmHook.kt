@@ -262,7 +262,7 @@ class ImmHook : IFrameworkHook {
         logD(TAG) { "@getInputMethodList: spoofed input method for $caller" }
 
         val calculatedList = inList.filter { imInfo ->
-            service.shouldHide(caller, imInfo.packageName)
+            !service.shouldHide(caller, imInfo.packageName)
         }
 
         logV(TAG) { "@getInputMethodList*calculator: $callingUid - Calculated: ${calculatedList.map { it.component }}" }

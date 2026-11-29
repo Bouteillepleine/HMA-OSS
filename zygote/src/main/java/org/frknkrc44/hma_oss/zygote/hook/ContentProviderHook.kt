@@ -4,10 +4,11 @@ import android.content.AttributionSource
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import org.frknkrc44.hma_oss.zygote.util.CollectionUtils.firstWithType
+import org.frknkrc44.hma_oss.zygote.util.CollectionUtils.firstOrNullWithType
 import org.frknkrc44.hma_oss.zygote.util.ContentProviderUtils.getOverriddenDatabaseName
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
 import org.frknkrc44.hma_oss.zygote.util.ServiceUtils
@@ -181,14 +182,16 @@ class ContentProviderHook : IFrameworkHook {
         }
     }
 
-    private fun getCallingPackages(args: Array<Any?>): Array<String> = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val attrSource = args.firstWithType<AttributionSource>()
-            arrayOf(attrSource.packageName!!)
+    // the attribution package name is caller-supplied, only its uid is enforced
+    private fun getCallingPackages(args: Array<Any?>): Array<String> {
+        val uid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            args.firstOrNullWithType<AttributionSource>()?.uid ?: Binder.getCallingUid()
         } else {
-            arrayOf(args.firstWithType<String>())
+            Binder.getCallingUid()
         }
-    } catch (_: Throwable) {
-        ServiceUtils.getPackagesForUidLocal(pms)
+
+        if (!service.isUidInScope(uid)) return emptyArray()
+
+        return ServiceUtils.getPackagesForUidLocal(pms, uid)
     }
 }

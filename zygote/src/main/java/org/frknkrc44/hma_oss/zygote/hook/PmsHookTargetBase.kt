@@ -24,6 +24,13 @@ abstract class PmsHookTargetBase : IFrameworkHook {
         val callingUid = findCallingUid()
         if (callingUid == null || callingUid == Constants.UID_SYSTEM) return
 
+        var callingApps: Array<String>? = null
+        val inScope = dataHolder.cachedUidInScope(callingUid) ?: run {
+            callingApps = findCallingApps(pms, callingUid)
+            service.cacheUidScope(callingUid, callingApps)
+        }
+        if (!inScope) return
+
         val targetApp = findTargetApp() ?: return
         logV(TAG) { "@$methodName incoming query: $callingUid => $targetApp" }
         if (dataHolder.shouldHideFromUid(callingUid, targetApp) == true) {
@@ -32,7 +39,7 @@ abstract class PmsHookTargetBase : IFrameworkHook {
             logD(TAG) { "@$methodName caller cache: $callingUid, target: $targetApp" }
             return
         }
-        val callingApps = findCallingApps(pms, callingUid)
+        if (callingApps == null) callingApps = findCallingApps(pms, callingUid)
         val caller = callingApps?.firstOrNull { service.shouldHide(it, targetApp) }
         if (caller != null) {
             logD(TAG) { "@$methodName caller: $callingUid $caller, target: $targetApp" }
