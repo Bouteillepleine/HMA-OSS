@@ -173,7 +173,7 @@ class ContentProviderHook : IFrameworkHook {
             }
         }.getOrNull()
 
-        val uidPackages = ServiceUtils.getCallingApps(pms)
+        val uidPackages = ServiceUtils.getPackagesForUidLocal(pms)
 
         if (uidPackages.isEmpty()) {
             return if (claimed != null) arrayOf(claimed) else uidPackages
