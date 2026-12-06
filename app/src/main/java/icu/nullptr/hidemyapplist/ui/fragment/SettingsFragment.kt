@@ -43,7 +43,6 @@ import icu.nullptr.hidemyapplist.util.ConfigUtils.getLocale
 import icu.nullptr.hidemyapplist.util.PackageHelper.findEnabledAppComponent
 import icu.nullptr.hidemyapplist.util.SuUtils
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.frknkrc44.hma_oss.BuildConfig
 import org.frknkrc44.hma_oss.R
 import org.frknkrc44.hma_oss.databinding.FragmentSettingsBinding
@@ -71,9 +70,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), PreferenceFragmen
             // isTitleCentered = true
         }
 
-        runBlocking {
-            PrefManager.isLauncherIconInvisible.emit(findEnabledAppComponent(hmaApp) == null)
-        }
+        PrefManager.isLauncherIconInvisible.tryEmit(findEnabledAppComponent(hmaApp) == null)
 
         if (childFragmentManager.findFragmentById(R.id.settings_container) == null) {
             childFragmentManager.beginTransaction()
