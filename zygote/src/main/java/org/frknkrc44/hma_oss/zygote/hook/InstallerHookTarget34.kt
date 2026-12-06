@@ -11,15 +11,15 @@ import java.lang.reflect.Constructor
 class InstallerHookTarget34 : InstallerHookTarget33() {
     override val TAG = "InstallerHookTarget34"
 
-    override val packageInstallSourceInfoConstructor: Constructor<*> by lazy {
+    override val packageInstallSourceInfoConstructor: Constructor<*>? by lazy {
         findConstructor(
             "android.content.pm.InstallSourceInfo",
             6,
-        )!!
+        )
     }
 
-    override val fakeSystemPackageInstallSourceInfo: Any by lazy {
-        packageInstallSourceInfoConstructor.newInstance(
+    override val fakeSystemPackageInstallSourceInfo: Any? by lazy {
+        newInstallSourceInfo(
             null,
             null,
             null,
@@ -30,7 +30,7 @@ class InstallerHookTarget34 : InstallerHookTarget33() {
     }
 
     override fun fakeUserPackageInstallSourceInfo(caller: String, callingUserId: Int): Any? {
-        return packageInstallSourceInfoConstructor.newInstance(
+        return newInstallSourceInfo(
             VENDING_PACKAGE_NAME,
             psPackageInfo?.signingInfo,
             getOriginatingPackageName(caller, callingUserId),
