@@ -20,15 +20,15 @@ import java.lang.reflect.Constructor
 open class InstallerHookTarget33 : InstallerHookTargetBase() {
     override val TAG = "InstallerHookTarget33"
 
-    override val packageInstallSourceInfoConstructor: Constructor<*> by lazy {
+    override val packageInstallSourceInfoConstructor: Constructor<*>? by lazy {
         findConstructor(
             "android.content.pm.InstallSourceInfo",
             5,
-        )!!
+        )
     }
 
-    override val fakeSystemPackageInstallSourceInfo: Any by lazy {
-        packageInstallSourceInfoConstructor.newInstance(
+    override val fakeSystemPackageInstallSourceInfo: Any? by lazy {
+        newInstallSourceInfo(
             null,
             null,
             null,
@@ -38,7 +38,7 @@ open class InstallerHookTarget33 : InstallerHookTargetBase() {
     }
 
     override fun fakeUserPackageInstallSourceInfo(caller: String, callingUserId: Int): Any? {
-        return packageInstallSourceInfoConstructor.newInstance(
+        return newInstallSourceInfo(
             VENDING_PACKAGE_NAME,
             psPackageInfo?.signingInfo,
             getOriginatingPackageName(caller, callingUserId),
@@ -93,8 +93,11 @@ open class InstallerHookTarget33 : InstallerHookTargetBase() {
                     { frame.getArgument(1) as? String }
                 ) { caller, callingUser, ret ->
                     when (ret) {
-                        FAKE_INSTALLATION_SOURCE_USER -> hookData.result = fakeUserPackageInstallSourceInfo(caller, callingUser)
-                        FAKE_INSTALLATION_SOURCE_SYSTEM -> hookData.result = fakeSystemPackageInstallSourceInfo
+                        FAKE_INSTALLATION_SOURCE_USER ->
+                            fakeUserPackageInstallSourceInfo(caller, callingUser)
+                                ?.let { hookData.result = it }
+                        FAKE_INSTALLATION_SOURCE_SYSTEM ->
+                            fakeSystemPackageInstallSourceInfo?.let { hookData.result = it }
                     }
                 }
             }
