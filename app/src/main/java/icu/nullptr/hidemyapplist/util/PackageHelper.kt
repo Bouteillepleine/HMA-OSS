@@ -38,18 +38,15 @@ object PackageHelper {
     )
 
     object Comparators {
-        @Volatile
-        private var cachedLocale: Locale? = null
-
-        @Volatile
-        private var cachedCollator: Collator? = null
+        private val cachedCollator = ThreadLocal<Pair<Locale, Collator>>()
 
         private fun collator(locale: Locale): Collator {
-            cachedCollator?.let { if (locale == cachedLocale) return it }
+            cachedCollator.get()?.let { (cachedLocale, collator) ->
+                if (cachedLocale == locale) return collator
+            }
 
             return Collator.getInstance(locale).also {
-                cachedLocale = locale
-                cachedCollator = it
+                cachedCollator.set(locale to it)
             }
         }
 
