@@ -60,7 +60,7 @@ object UserService {
     }
 
     fun register(pms: IPackageManager, pmn: Any?) {
-        assert(service == null) { "You cannot register the service more than once" }
+        check(service == null) { "You cannot register the service more than once" }
 
         logI(TAG) { "Initialize HMAService - Version ${BuildConfig.APP_VERSION_NAME}" }
 
