@@ -16,6 +16,10 @@ import java.util.concurrent.TimeUnit
 object Logcat {
     private val logdReady: Boolean by lazy { SystemProperties.get("init.svc.logd") == "running" }
 
+    private val dateFormat = ThreadLocal.withInitial {
+        SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
+    }
+
     private val executor: ExecutorService = ThreadPoolExecutor(
         1, 1, 0L, TimeUnit.MILLISECONDS,
         ArrayBlockingQueue(1024), // an arbitrary capacity
@@ -59,7 +63,7 @@ object Logcat {
                 Log.ERROR   -> "ERROR"
                 else        -> "?WTF?"
             }
-            val date = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+            val date = dateFormat.get()!!.format(Date())
             append("[$levelStr] <$date> ($tag) $msg")
             if (!endsWith('\n')) append('\n')
             if (cause != null) {
@@ -69,8 +73,9 @@ object Logcat {
         }
 
         // add into logcat if available
-        if (logdReady) {
-            Log.i("HMA-OSS", parsedMsg)
+        if (logdReady && (level >= Log.WARN || BuildConfig.DEBUG ||
+                service?.getConfig()?.detailLog == true)) {
+            Log.println(level, "HMA-OSS", parsedMsg)
         }
 
         // add into our log

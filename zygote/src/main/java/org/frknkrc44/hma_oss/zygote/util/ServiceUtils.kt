@@ -95,27 +95,28 @@ object ServiceUtils {
         try {
             val profiles = UserManagerUtils.userIds
 
-            for (uid in profiles) {
-                logV(TAG) { "@findAndVerifyAppSignature: checking for uid $uid" }
+            for (userId in profiles) {
+                logV(TAG) { "@findAndVerifyAppSignature: checking for user $userId" }
 
                 val packageInfo = runCatching {
                     pms.getPackageInfoCompat(
                         BuildConfig.APP_PACKAGE_NAME,
                         PackageManager.GET_SIGNING_CERTIFICATES.toLong(),
-                        uid,
+                        userId,
                     )
                 }.getOrNull()
                 if (packageInfo == null) continue
 
-                if (verifyAppSignature(packageInfo)) {
-                    val appUid = packageInfo.applicationInfo!!.uid
-
-                    logI(TAG) { "The manager app signature is verified successfully, uid: $appUid" }
-
-                    return appUid
-                } else {
-                    throw AssertionError("The manager app is modified, skipping")
+                if (!verifyAppSignature(packageInfo)) {
+                    logE(TAG) { "The manager app of user $userId is modified, skipping" }
+                    continue
                 }
+
+                val appUid = packageInfo.applicationInfo?.uid ?: continue
+
+                logI(TAG) { "The manager app signature is verified successfully, uid: $appUid" }
+
+                return appUid
             }
         } catch (e: Throwable) {
             logE(TAG, e) { "Fatal: Cannot get package details\nCompile this app from source with your changes" }

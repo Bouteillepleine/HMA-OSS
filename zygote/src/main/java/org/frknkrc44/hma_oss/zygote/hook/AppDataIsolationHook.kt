@@ -234,7 +234,7 @@ class AppDataIsolationHook : IFrameworkHook {
                         }
 
                         if (config.skipSystemAppDataIsolation) {
-                            val isSystemApp = systemApps.any { apps.contains(it) }
+                            val isSystemApp = apps.any { it in systemApps }
                             logD(TAG) { "@needsStorageDataIsolation $uid and ${apps.contentToString()} - isSystemApp: $isSystemApp" }
 
                             if (isSystemApp) {
@@ -255,12 +255,11 @@ class AppDataIsolationHook : IFrameworkHook {
                         val keysToRemove = mutableSetOf<Any>()
 
                         for ((pid, value) in pidPkgMap.entrySet()) {
-                            val packageName = value as String
+                            val packageName = value as? String ?: continue
 
                             if (packageName in systemApps || packageName == BuildConfig.APP_PACKAGE_NAME) {
                                 logD(TAG) { "@remountAppStorageDirs SYSTEM $pid - $packageName is marked to remove" }
                                 keysToRemove += pid
-                                break
                             }
                         }
 
