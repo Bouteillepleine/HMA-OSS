@@ -21,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.frknkrc44.hma_oss.BuildConfig
 import org.frknkrc44.hma_oss.R
@@ -75,6 +74,9 @@ object PackageHelper {
     }
 
     private val packageCache = MutableSharedFlow<Map<String, PackageCache>>(replay = 1)
+
+    @Volatile
+    private var cacheSnapshot: Map<String, PackageCache> = mapOf()
     val appList = MutableSharedFlow<List<String>>(replay = 1)
 
     val isRefreshing = MutableSharedFlow<Boolean>(replay = 1)
@@ -126,6 +128,7 @@ object PackageHelper {
                     }
                 }
             }
+            cacheSnapshot = cache
             packageCache.emit(cache)
             appList.emit(cache.keys.toList())
             isRefreshing.emit(false)
@@ -148,35 +151,23 @@ object PackageHelper {
         appList.emit(list)
     }
 
-    private suspend fun getCacheNoThrow() = try {
-        packageCache.first()
-    } catch (_: Throwable) {
-        mapOf()
-    }
+    private fun currentCache() = cacheSnapshot
 
-    fun exists(packageName: String) = runBlocking {
-        getCacheNoThrow().contains(packageName)
-    }
+    fun exists(packageName: String) = currentCache().contains(packageName)
 
-    fun loadPackageInfo(packageName: String): PackageInfo = runBlocking {
-        getCacheNoThrow()[packageName]!!.info
-    }
+    fun loadPackageInfo(packageName: String): PackageInfo = currentCache()[packageName]!!.info
 
-    fun loadAppLabel(packageName: String): String = runBlocking {
-        getCacheNoThrow()[packageName]?.label ?: packageName
-    }
+    fun loadAppLabel(packageName: String) = currentCache()[packageName]?.label ?: packageName
 
-    fun loadAppIcon(packageName: String): Drawable = runBlocking {
-        getCacheNoThrow()[packageName]?.icon ?:
-            android.R.drawable.sym_def_app_icon.asDrawable()
-    }
+    fun loadAppIcon(packageName: String): Drawable = currentCache()[packageName]?.icon
+        ?: android.R.drawable.sym_def_app_icon.asDrawable()
 
-    fun loadUserIds(packageName: String): Set<Int> = runBlocking {
-        getCacheNoThrow()[packageName]?.userIds ?: setOf()
-    }
+    fun loadUserIds(packageName: String): Set<Int> = currentCache()[packageName]?.userIds ?: setOf()
 
-    fun isSystem(packageName: String): Boolean = runBlocking {
-        getCacheNoThrow()[packageName]?.info?.applicationInfo?.flags?.and(ApplicationInfo.FLAG_SYSTEM) != 0
+    fun isSystem(packageName: String): Boolean {
+        val flags = currentCache()[packageName]?.info?.applicationInfo?.flags ?: return false
+
+        return flags and ApplicationInfo.FLAG_SYSTEM != 0
     }
 
     fun loadAppIconFromAppInfo(appInfo: ApplicationInfo): Drawable {
