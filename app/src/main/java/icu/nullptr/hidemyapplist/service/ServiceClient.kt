@@ -8,7 +8,9 @@ import icu.nullptr.hidemyapplist.common.Constants
 import icu.nullptr.hidemyapplist.common.IHMAService
 import icu.nullptr.hidemyapplist.util.FDUtils.readFromPipe
 import icu.nullptr.hidemyapplist.util.FDUtils.writeIntoPipe
+import org.frknkrc44.hma_oss.BuildConfig
 import java.lang.reflect.InvocationHandler
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
@@ -18,10 +20,28 @@ object ServiceClient : IHMAService, IBinder.DeathRecipient {
 
     private class ServiceProxy(private val obj: IHMAService) : InvocationHandler {
         override fun invoke(proxy: Any?, method: Method, args: Array<out Any?>?): Any? {
-            val result = runCatching { method.invoke(obj, *args.orEmpty()) }.getOrNull()
-            if (result == null) Log.d(TAG, "Call service method ${method.name}")
-            else Log.d(TAG, "Call service method ${method.name} with result " + result.toString().take(20))
+            val result = try {
+                method.invoke(obj, *args.orEmpty())
+            } catch (cause: Throwable) {
+                val thrown = (cause as? InvocationTargetException)?.cause ?: cause
+                Log.e(TAG, "Call service method ${method.name} failed", thrown)
+
+                return method.returnType.defaultValue()
+            }
+
+            if (BuildConfig.DEBUG) {
+                if (result == null) Log.d(TAG, "Call service method ${method.name}")
+                else Log.d(TAG, "Call service method ${method.name} with result " + result.toString().take(20))
+            }
+
             return result
+        }
+
+        private fun Class<*>.defaultValue(): Any? = when (this) {
+            Boolean::class.javaPrimitiveType -> false
+            Int::class.javaPrimitiveType -> 0
+            Long::class.javaPrimitiveType -> 0L
+            else -> null
         }
     }
 

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.IPackageManager
+import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.FileObserver
@@ -575,6 +576,14 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         }
     }
 
+    private fun ensureCallerIsManager() {
+        val callingUid = Binder.getCallingUid()
+        if (callingUid == Constants.UID_SYSTEM) return
+        if (appUid > 0 && callingUid == appUid) return
+
+        throw SecurityException("Caller $callingUid is not the manager app")
+    }
+
     fun ensureManagerWorkModeOK(silent: Boolean = false): Boolean {
         if (managerWorkMode == Constants.MANAGER_WORK_MODE_NO_HOOKS) {
             if (!silent) logW(TAG) { "Cannot write while in no hooks mode" }
@@ -765,6 +774,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         AppPresets.instance.getPresetByName(presetName)?.packages?.toTypedArray()
 
     override fun forceStop(packageName: String?, userId: Int) {
+        ensureCallerIsManager()
+
         binderLocalScope {
             try {
                 ActivityManagerUtils.forceStopPackage(packageName!!, userId)
@@ -839,11 +850,17 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
         }
     }
 
-    override fun reloadPresetsFromScratch() = reloadPresets(true)
+    override fun reloadPresetsFromScratch() {
+        ensureCallerIsManager()
+
+        reloadPresets(true)
+    }
 
     override fun getDetailedFilterStats() = dataHolder.getDetailedFilterStats()
 
     override fun clearFilterStats() {
+        ensureCallerIsManager()
+
         dataHolder.clearFilterCounts()
 
         writeFilterCount(true)
@@ -864,6 +881,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
     }
 
     override fun readFD(type: Int): ParcelFileDescriptor {
+        ensureCallerIsManager()
+
         return when (type) {
             PARCEL_TYPE_LOG -> {
                 ensureFileIsRW(logFile, false)
@@ -877,6 +896,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
     }
 
     override fun writeFD(type: Int, fd: ParcelFileDescriptor) {
+        ensureCallerIsManager()
+
         when (type) {
             PARCEL_TYPE_CONFIG -> {
                 ParcelFileDescriptor.AutoCloseInputStream(fd).use { input ->
@@ -889,7 +910,13 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
 
     override fun getManagerWorkMode() = managerWorkMode
 
-    override fun startMainActivityAsUser(packageName: String, userId: Int) = binderLocalScope {
+    override fun startMainActivityAsUser(packageName: String, userId: Int) {
+        ensureCallerIsManager()
+
+        startMainActivityInternal(packageName, userId)
+    }
+
+    private fun startMainActivityInternal(packageName: String, userId: Int) = binderLocalScope {
         val pkgInfo = pms.getPackageInfoCompat(packageName, 0, userId)
                 ?: throw RemoteException("Cannot find package info for $packageName")
 
@@ -906,6 +933,8 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
     }
 
     override fun migrateData(packageName: String): Boolean {
+        ensureCallerIsManager()
+
         if (packageName !in conflictedModules) return false
 
         @SuppressLint("SdCardPath")
@@ -923,44 +952,54 @@ class HMAService(val pms: IPackageManager, val pmn: Any?) : IHMAService.Stub() {
 
         val dataFile = getDataFile() ?: return false
 
-        val bytes = dataFile.readBytes()
-        synchronized(configLock) { configFile.writeBytes(bytes) }
+        val migrated = runCatching {
+            JsonConfig.parse(dataFile.readText())
+        }.getOrElse {
+            logE(TAG, it) { "Failed to parse the config of $packageName" }
+            return false
+        }
+
+        writeConfig(migrated.toString())
 
         return true
     }
 
-    override fun reloadConfigFromFile() = synchronized(configLock) {
-        if (!configFile.exists()) {
-            logI(TAG) { "Config file not found" }
-            return@synchronized
+    override fun reloadConfigFromFile() {
+        ensureCallerIsManager()
+
+        synchronized(configLock) {
+            if (!configFile.exists()) {
+                logI(TAG) { "Config file not found" }
+                return@synchronized
+            }
+
+            val loading = try {
+                ensureFileIsRW(configFile, true)
+                val json = configFile.readText()
+                JsonConfig.parse(json)
+            } catch (cause: Throwable) {
+                logW(TAG, cause) { "Failed to parse config json, skip it" }
+
+                getConfig()
+            }
+
+            var cache = getConfig()
+            if (cache != loading) {
+                loading.cleanRemnantsFromConfig()
+                dataHolder.clearUidCache()
+                config.set(loading)
+                cache = loading
+            }
+
+            if (cache.configVersion != BuildConfig.CONFIG_VERSION) {
+                logW(TAG) { "Config version mismatched, trying to change it" }
+
+                writeConfig(getConfig().copy(
+                    configVersion = BuildConfig.CONFIG_VERSION).toString(), false)
+            }
+
+            logI(TAG) { "Config loaded" }
         }
-
-        val loading = try {
-            ensureFileIsRW(configFile, true)
-            val json = configFile.readText()
-            JsonConfig.parse(json)
-        } catch (cause: Throwable) {
-            logW(TAG, cause) { "Failed to parse config json, skip it" }
-
-            getConfig()
-        }
-
-        var cache = getConfig()
-        if (cache != loading) {
-            loading.cleanRemnantsFromConfig()
-            dataHolder.clearUidCache()
-            config.set(loading)
-            cache = loading
-        }
-
-        if (cache.configVersion != BuildConfig.CONFIG_VERSION) {
-            logW(TAG) { "Config version mismatched, trying to change it" }
-
-            writeConfig(getConfig().copy(
-                configVersion = BuildConfig.CONFIG_VERSION).toString(), false)
-        }
-
-        logI(TAG) { "Config loaded" }
     }
 
     override fun getUserProfiles() = binderLocalScope { UserManagerUtils.userIds }
