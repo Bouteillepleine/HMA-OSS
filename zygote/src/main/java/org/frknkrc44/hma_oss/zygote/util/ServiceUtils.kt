@@ -12,7 +12,6 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import com.v7878.unsafe.Reflection
-import icu.nullptr.hidemyapplist.common.Constants
 import icu.nullptr.hidemyapplist.common.JsonConfig
 import icu.nullptr.hidemyapplist.common.PropertyUtils
 import icu.nullptr.hidemyapplist.common.Utils.containsMultiple
@@ -82,13 +81,6 @@ object ServiceUtils {
 
         logE(TAG) { "@resolvePackageNameAccessor: Cannot find the accessor, all attempts failed" }
         return { null }
-    }
-
-    fun getPackagesForUidLocal(pms: IPackageManager, callingUid: Int = Binder.getCallingUid()): Array<String> {
-        if (callingUid == Constants.UID_SYSTEM) return arrayOf()
-        return binderLocalScope {
-            pms.getPackagesForUid(callingUid)
-        } ?: arrayOf()
     }
 
     fun findAndVerifyAppSignature(pms: IPackageManager): Int {
